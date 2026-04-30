@@ -1,0 +1,62 @@
+#include "pwm.h"
+#include "system.h"
+
+
+
+void PWM_Init(void)
+{
+    RCC->APB1ENR |= RCC_APB1ENR_TIM2EN;
+    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN;
+    sys_gpio_set(GPIOA,GPIO_PIN_0,SYS_GPIO_MODE_AF,SYS_GPIO_OTYPE_PP,SYS_GPIO_SPEED_MID,SYS_GPIO_PUPD_PD);
+    
+    TIM2->PSC = 71;
+    TIM2->ARR = 999;
+    TIM2->CCMR1 &= ~ TIM_CCMR1_OC1M_Msk;
+    TIM2->CCMR1 |= (TIM_CCMR1_OC1M_2|TIM_CCMR1_OC1M_1);//设置为PWM模式1
+    TIM2->CCMR1 |= TIM_CCMR1_OC1PE;
+    TIM2->CCMR1 &= ~TIM_CCMR1_CC1S_Msk;//设置为输出引脚
+    TIM2->CCER |= TIM_CCER_CC1E;
+    TIM2->CR1 |= TIM_CR1_CEN;
+
+    TIM2->CCR1 = 499;
+}
+
+static void TIM2_PWM_GPIO_Init(void)
+{
+    sys_gpio_set(GPIOA,GPIO_PIN_0,SYS_GPIO_MODE_AF,SYS_GPIO_OTYPE_PP,SYS_GPIO_SPEED_MID,SYS_GPIO_PUPD_PD);
+    sys_gpio_set(GPIOA,GPIO_PIN_1,SYS_GPIO_MODE_AF,SYS_GPIO_OTYPE_PP,SYS_GPIO_SPEED_MID,SYS_GPIO_PUPD_PD);
+}
+
+void TIM2_PWM_Init(uint32_t arr,uint32_t psc)
+{
+    RCC->APB1ENR |= RCC_APB1ENR_TIM2EN;
+    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN;
+    TIM2_PWM_GPIO_Init();
+
+    TIM2->PSC = psc;
+    TIM2->ARR = arr;
+
+    /*通道1初始化 */
+    TIM2->CCMR1 &= ~ TIM_CCMR1_OC1M_Msk;
+    TIM2->CCMR1 |= (TIM_CCMR1_OC1M_2|TIM_CCMR1_OC1M_1);//设置为PWM模式1
+    TIM2->CCMR1 |= TIM_CCMR1_OC1PE;
+    TIM2->CCMR1 &= ~TIM_CCMR1_CC1S_Msk;//设置为输出引脚
+    /*通道2初始化*/
+    TIM2->CCMR1 &= ~ TIM_CCMR1_OC2M_Msk;
+    TIM2->CCMR1 |= (TIM_CCMR1_OC2M_2|TIM_CCMR1_OC2M_1);//设置为PWM模式1
+    TIM2->CCMR1 |= TIM_CCMR1_OC2PE;
+    TIM2->CCMR1 &= ~TIM_CCMR1_CC2S_Msk;//设置为输出引脚
+
+    TIM2->CCER |= TIM_CCER_CC1E;
+    TIM2->CCER |= TIM_CCER_CC2E;
+
+    TIM2->CR1 |= TIM_CR1_CEN;
+
+    TIM2->CCR1 = 0;
+    TIM2->CCR2 = 0;
+}
+
+
+
+
+
