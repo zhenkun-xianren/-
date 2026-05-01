@@ -1,0 +1,57 @@
+{
+    "files.associations": {
+        "system.h": "c",
+        "usart.h": "c",
+        "main.h": "c",
+        "delay.h": "c",
+        "random": "c",
+        "pwm.h": "c"
+    },
+    "C_Cpp.intelliSenseEngine": "default",
+    "C_Cpp.intelliSenseEngineFallback": "enabled",
+    "C_Cpp.autocomplete": "default",
+    "C_Cpp.errorSquiggles": "disabled",
+    "C_Cpp.loggingLevel": "Information",
+    "C_Cpp.default.useCompilerDefaults": false,
+    "C_Cpp.default.systemIncludePath": [
+        "D:/Keil/MDK/ARM/ARMCLANG/include",
+        "D:/Keil/MDK/ARM/ARMCLANG/include/libcxx"
+    ],
+    "C_Cpp.suggestSnippets": true,
+    "C_Cpp.enhancedColorization": "enabled",
+    "C_Cpp.intelliSenseUpdateDelay": 1000,
+    "C_Cpp.default.browse.limitSymbolsToIncludedHeaders": false,
+    "C_Cpp.default.systemIncludePath": [],
+    "C_Cpp.default.includePath": [],
+    "C_Cpp.default.defines": [],
+    "C_Cpp.default.compilerPath": "",
+    "C_Cpp.default.cStandard": "c99",
+    "C_Cpp.default.cppStandard": "c++17",
+    "C_Cpp.default.intelliSenseMode": "clang-arm",
+    "C_Cpp.default.browse.databaseFilename": "${workspaceFolder}/.vscode/browse.vc.db",
+    "C_Cpp.workspaceParsingPriority": "highest",
+    "C_Cpp.intelliSenseMaxMemory": 4096,
+    "C_Cpp.intelliSenseCacheSize": 5120,
+    "C_Cpp.autocompleteAddParentheses": true,
+    "C_Cpp.navigation": "Default",
+    "C_Cpp.workspaceSymbols": "Default",
+    "C_Cpp.preferredPathSeparator": "\\",
+    "C_Cpp.workspaceFolder": "${workspaceFolder}",
+    "files.exclude": {
+        "**/.git": true,
+        "**/.svn": true,
+        "**/.hg": true,
+        "**/CVS": true,
+        "**/.DS_Store": true,
+        "**/build": false,
+        "**/*.o": true,
+        "**/*.d": true,
+        "**/*.crf": true
+    },
+    "search.exclude": {
+        "**/build": false,
+        "**/*.o": true,
+        "**/*.d": true,
+        "**/*.crf": true
+    }
+}

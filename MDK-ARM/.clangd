@@ -1,0 +1,9 @@
+CompileFlags:
+  Add:
+    - -Inull/include
+    - -Inull/include/libcxx
+    - -ID:\Keil\MDK\ARM\ARMCLANG/include
+    - -ID:\Keil\MDK\ARM\ARMCLANG/include/libcxx
+  Remove: []
+  CompilationDatabase: ./build/stm32f103_Register_development
+  Compiler: D:\Keil\MDK\ARM\ARMCLANG\bin\armclang.exe

@@ -1,0 +1,1 @@
+stm32f103_register_development\startup_stm32f103xb.o: startup_stm32f103xb.s

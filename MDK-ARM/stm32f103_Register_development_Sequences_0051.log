@@ -1,0 +1,3343 @@
+/*
+ *  CMSIS Pack Debug Access Sequence Log
+ *  File        : D:\Stm32 product\大棚检测技术\MDK-ARM\stm32f103_Register_development_Sequences_0051.log
+ *  Created     : 14:40:14 (14/03/2026)
+ *  Device      : STM32F103C8
+ *  PDSC File   : D:\Keil\C251\ARM\PACK\Keil\STM32F1xx_DFP\2.3.0\Keil.STM32F1xx_DFP.pdsc
+ *  Config File : D:\Stm32 product\大棚检测技术\MDK-ARM\DebugConfig\stm32f103_Register_development_STM32F103C8_1.0.0.dbgconf
+ *
+ */
+
+[14:40:14.678]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[14:40:14.678]  
+[14:40:14.679]  <debugvars>
+[14:40:14.679]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[14:40:14.679]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[14:40:14.679]    __dp=0x00000000
+[14:40:14.679]    __ap=0x00000000
+[14:40:14.680]    __traceout=0x00000000   (Trace Disabled)
+[14:40:14.681]    __errorcontrol=0x00000000   (Skip Errors="False")
+[14:40:14.681]    DbgMCU_CR=0x00000007
+[14:40:14.681]  </debugvars>
+[14:40:14.681]  
+[14:40:14.681]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[14:40:14.681]    <block atomic="false" info="">
+[14:40:14.681]      Sequence("CheckID");
+[14:40:14.681]        <sequence name="CheckID" Pname="" disable="false" info="">
+[14:40:14.681]          <block atomic="false" info="">
+[14:40:14.681]            __var pidr1 = 0;
+[14:40:14.682]              // -> [pidr1 <= 0x00000000]
+[14:40:14.682]            __var pidr2 = 0;
+[14:40:14.682]              // -> [pidr2 <= 0x00000000]
+[14:40:14.682]            __var jep106id = 0;
+[14:40:14.682]              // -> [jep106id <= 0x00000000]
+[14:40:14.683]            __var ROMTableBase = 0;
+[14:40:14.683]              // -> [ROMTableBase <= 0x00000000]
+[14:40:14.683]            __ap = 0;      // AHB-AP
+[14:40:14.683]              // -> [__ap <= 0x00000000]
+[14:40:14.683]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[14:40:14.684]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[14:40:14.685]              // -> [ROMTableBase <= 0xE00FF000]
+[14:40:14.685]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[14:40:14.687]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[14:40:14.687]              // -> [pidr1 <= 0x00000004]
+[14:40:14.687]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[14:40:14.688]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[14:40:14.689]              // -> [pidr2 <= 0x0000000A]
+[14:40:14.689]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[14:40:14.689]              // -> [jep106id <= 0x00000020]
+[14:40:14.689]          </block>
+[14:40:14.689]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[14:40:14.690]            // if-block "jep106id != 0x20"
+[14:40:14.690]              // =>  FALSE
+[14:40:14.690]            // skip if-block "jep106id != 0x20"
+[14:40:14.690]          </control>
+[14:40:14.690]        </sequence>
+[14:40:14.691]    </block>
+[14:40:14.691]  </sequence>
+[14:40:14.691]  
+[14:40:14.714]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[14:40:14.714]  
+[14:40:14.714]  <debugvars>
+[14:40:14.715]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[14:40:14.715]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[14:40:14.715]    __dp=0x00000000
+[14:40:14.715]    __ap=0x00000000
+[14:40:14.715]    __traceout=0x00000000   (Trace Disabled)
+[14:40:14.716]    __errorcontrol=0x00000000   (Skip Errors="False")
+[14:40:14.716]    DbgMCU_CR=0x00000007
+[14:40:14.716]  </debugvars>
+[14:40:14.716]  
+[14:40:14.716]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[14:40:14.717]    <block atomic="false" info="">
+[14:40:14.717]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[14:40:14.718]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[14:40:14.718]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[14:40:14.721]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[14:40:14.721]    </block>
+[14:40:14.721]  </sequence>
+[14:40:14.721]  
+[14:40:33.698]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[14:40:33.698]  
+[14:40:33.699]  <debugvars>
+[14:40:33.699]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[14:40:33.699]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[14:40:33.699]    __dp=0x00000000
+[14:40:33.700]    __ap=0x00000000
+[14:40:33.700]    __traceout=0x00000000   (Trace Disabled)
+[14:40:33.700]    __errorcontrol=0x00000000   (Skip Errors="False")
+[14:40:33.700]    DbgMCU_CR=0x00000007
+[14:40:33.700]  </debugvars>
+[14:40:33.701]  
+[14:40:33.701]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[14:40:33.701]    <block atomic="false" info="">
+[14:40:33.701]      Sequence("CheckID");
+[14:40:33.701]        <sequence name="CheckID" Pname="" disable="false" info="">
+[14:40:33.702]          <block atomic="false" info="">
+[14:40:33.702]            __var pidr1 = 0;
+[14:40:33.702]              // -> [pidr1 <= 0x00000000]
+[14:40:33.702]            __var pidr2 = 0;
+[14:40:33.702]              // -> [pidr2 <= 0x00000000]
+[14:40:33.702]            __var jep106id = 0;
+[14:40:33.703]              // -> [jep106id <= 0x00000000]
+[14:40:33.703]            __var ROMTableBase = 0;
+[14:40:33.703]              // -> [ROMTableBase <= 0x00000000]
+[14:40:33.703]            __ap = 0;      // AHB-AP
+[14:40:33.703]              // -> [__ap <= 0x00000000]
+[14:40:33.703]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[14:40:33.704]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[14:40:33.705]              // -> [ROMTableBase <= 0xE00FF000]
+[14:40:33.705]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[14:40:33.707]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[14:40:33.707]              // -> [pidr1 <= 0x00000004]
+[14:40:33.707]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[14:40:33.708]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[14:40:33.709]              // -> [pidr2 <= 0x0000000A]
+[14:40:33.709]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[14:40:33.709]              // -> [jep106id <= 0x00000020]
+[14:40:33.709]          </block>
+[14:40:33.709]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[14:40:33.710]            // if-block "jep106id != 0x20"
+[14:40:33.710]              // =>  FALSE
+[14:40:33.710]            // skip if-block "jep106id != 0x20"
+[14:40:33.710]          </control>
+[14:40:33.710]        </sequence>
+[14:40:33.710]    </block>
+[14:40:33.711]  </sequence>
+[14:40:33.711]  
+[14:40:33.734]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[14:40:33.734]  
+[14:40:33.734]  <debugvars>
+[14:40:33.735]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[14:40:33.735]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[14:40:33.735]    __dp=0x00000000
+[14:40:33.735]    __ap=0x00000000
+[14:40:33.735]    __traceout=0x00000000   (Trace Disabled)
+[14:40:33.736]    __errorcontrol=0x00000000   (Skip Errors="False")
+[14:40:33.736]    DbgMCU_CR=0x00000007
+[14:40:33.736]  </debugvars>
+[14:40:33.736]  
+[14:40:33.736]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[14:40:33.736]    <block atomic="false" info="">
+[14:40:33.737]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[14:40:33.738]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[14:40:33.738]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[14:40:33.740]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[14:40:33.740]    </block>
+[14:40:33.740]  </sequence>
+[14:40:33.741]  
+[14:40:54.533]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[14:40:54.533]  
+[14:40:54.533]  <debugvars>
+[14:40:54.534]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[14:40:54.534]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[14:40:54.534]    __dp=0x00000000
+[14:40:54.534]    __ap=0x00000000
+[14:40:54.534]    __traceout=0x00000000   (Trace Disabled)
+[14:40:54.534]    __errorcontrol=0x00000000   (Skip Errors="False")
+[14:40:54.535]    DbgMCU_CR=0x00000007
+[14:40:54.535]  </debugvars>
+[14:40:54.535]  
+[14:40:54.535]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[14:40:54.535]    <block atomic="false" info="">
+[14:40:54.535]      Sequence("CheckID");
+[14:40:54.536]        <sequence name="CheckID" Pname="" disable="false" info="">
+[14:40:54.536]          <block atomic="false" info="">
+[14:40:54.536]            __var pidr1 = 0;
+[14:40:54.536]              // -> [pidr1 <= 0x00000000]
+[14:40:54.536]            __var pidr2 = 0;
+[14:40:54.537]              // -> [pidr2 <= 0x00000000]
+[14:40:54.537]            __var jep106id = 0;
+[14:40:54.537]              // -> [jep106id <= 0x00000000]
+[14:40:54.537]            __var ROMTableBase = 0;
+[14:40:54.537]              // -> [ROMTableBase <= 0x00000000]
+[14:40:54.537]            __ap = 0;      // AHB-AP
+[14:40:54.538]              // -> [__ap <= 0x00000000]
+[14:40:54.538]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[14:40:54.539]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[14:40:54.539]              // -> [ROMTableBase <= 0xE00FF000]
+[14:40:54.539]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[14:40:54.541]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[14:40:54.541]              // -> [pidr1 <= 0x00000004]
+[14:40:54.541]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[14:40:54.542]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[14:40:54.543]              // -> [pidr2 <= 0x0000000A]
+[14:40:54.543]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[14:40:54.543]              // -> [jep106id <= 0x00000020]
+[14:40:54.545]          </block>
+[14:40:54.545]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[14:40:54.546]            // if-block "jep106id != 0x20"
+[14:40:54.546]              // =>  FALSE
+[14:40:54.546]            // skip if-block "jep106id != 0x20"
+[14:40:54.546]          </control>
+[14:40:54.546]        </sequence>
+[14:40:54.547]    </block>
+[14:40:54.547]  </sequence>
+[14:40:54.547]  
+[14:40:54.571]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[14:40:54.571]  
+[14:40:54.571]  <debugvars>
+[14:40:54.571]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[14:40:54.571]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[14:40:54.572]    __dp=0x00000000
+[14:40:54.572]    __ap=0x00000000
+[14:40:54.572]    __traceout=0x00000000   (Trace Disabled)
+[14:40:54.572]    __errorcontrol=0x00000000   (Skip Errors="False")
+[14:40:54.572]    DbgMCU_CR=0x00000007
+[14:40:54.572]  </debugvars>
+[14:40:54.573]  
+[14:40:54.573]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[14:40:54.573]    <block atomic="false" info="">
+[14:40:54.573]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[14:40:54.575]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[14:40:54.575]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[14:40:54.576]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[14:40:54.577]    </block>
+[14:40:54.577]  </sequence>
+[14:40:54.577]  
+[14:42:08.269]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[14:42:08.269]  
+[14:42:08.270]  <debugvars>
+[14:42:08.270]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[14:42:08.270]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[14:42:08.270]    __dp=0x00000000
+[14:42:08.270]    __ap=0x00000000
+[14:42:08.271]    __traceout=0x00000000   (Trace Disabled)
+[14:42:08.271]    __errorcontrol=0x00000000   (Skip Errors="False")
+[14:42:08.271]    DbgMCU_CR=0x00000007
+[14:42:08.271]  </debugvars>
+[14:42:08.271]  
+[14:42:08.272]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[14:42:08.272]    <block atomic="false" info="">
+[14:42:08.272]      Sequence("CheckID");
+[14:42:08.272]        <sequence name="CheckID" Pname="" disable="false" info="">
+[14:42:08.272]          <block atomic="false" info="">
+[14:42:08.272]            __var pidr1 = 0;
+[14:42:08.272]              // -> [pidr1 <= 0x00000000]
+[14:42:08.273]            __var pidr2 = 0;
+[14:42:08.273]              // -> [pidr2 <= 0x00000000]
+[14:42:08.273]            __var jep106id = 0;
+[14:42:08.273]              // -> [jep106id <= 0x00000000]
+[14:42:08.273]            __var ROMTableBase = 0;
+[14:42:08.273]              // -> [ROMTableBase <= 0x00000000]
+[14:42:08.273]            __ap = 0;      // AHB-AP
+[14:42:08.274]              // -> [__ap <= 0x00000000]
+[14:42:08.274]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[14:42:08.275]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[14:42:08.275]              // -> [ROMTableBase <= 0xE00FF000]
+[14:42:08.275]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[14:42:08.277]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[14:42:08.277]              // -> [pidr1 <= 0x00000004]
+[14:42:08.277]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[14:42:08.279]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[14:42:08.279]              // -> [pidr2 <= 0x0000000A]
+[14:42:08.279]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[14:42:08.279]              // -> [jep106id <= 0x00000020]
+[14:42:08.279]          </block>
+[14:42:08.279]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[14:42:08.279]            // if-block "jep106id != 0x20"
+[14:42:08.280]              // =>  FALSE
+[14:42:08.280]            // skip if-block "jep106id != 0x20"
+[14:42:08.280]          </control>
+[14:42:08.280]        </sequence>
+[14:42:08.280]    </block>
+[14:42:08.280]  </sequence>
+[14:42:08.281]  
+[14:42:08.304]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[14:42:08.304]  
+[14:42:08.305]  <debugvars>
+[14:42:08.305]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[14:42:08.305]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[14:42:08.305]    __dp=0x00000000
+[14:42:08.305]    __ap=0x00000000
+[14:42:08.305]    __traceout=0x00000000   (Trace Disabled)
+[14:42:08.305]    __errorcontrol=0x00000000   (Skip Errors="False")
+[14:42:08.305]    DbgMCU_CR=0x00000007
+[14:42:08.306]  </debugvars>
+[14:42:08.306]  
+[14:42:08.306]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[14:42:08.306]    <block atomic="false" info="">
+[14:42:08.306]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[14:42:08.308]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[14:42:08.308]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[14:42:08.309]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[14:42:08.310]    </block>
+[14:42:08.310]  </sequence>
+[14:42:08.310]  
+[14:51:01.235]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[14:51:01.235]  
+[14:51:01.236]  <debugvars>
+[14:51:01.236]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[14:51:01.236]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[14:51:01.237]    __dp=0x00000000
+[14:51:01.237]    __ap=0x00000000
+[14:51:01.237]    __traceout=0x00000000   (Trace Disabled)
+[14:51:01.237]    __errorcontrol=0x00000000   (Skip Errors="False")
+[14:51:01.237]    DbgMCU_CR=0x00000007
+[14:51:01.238]  </debugvars>
+[14:51:01.238]  
+[14:51:01.238]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[14:51:01.238]    <block atomic="false" info="">
+[14:51:01.238]      Sequence("CheckID");
+[14:51:01.238]        <sequence name="CheckID" Pname="" disable="false" info="">
+[14:51:01.239]          <block atomic="false" info="">
+[14:51:01.239]            __var pidr1 = 0;
+[14:51:01.239]              // -> [pidr1 <= 0x00000000]
+[14:51:01.239]            __var pidr2 = 0;
+[14:51:01.239]              // -> [pidr2 <= 0x00000000]
+[14:51:01.240]            __var jep106id = 0;
+[14:51:01.240]              // -> [jep106id <= 0x00000000]
+[14:51:01.240]            __var ROMTableBase = 0;
+[14:51:01.240]              // -> [ROMTableBase <= 0x00000000]
+[14:51:01.240]            __ap = 0;      // AHB-AP
+[14:51:01.240]              // -> [__ap <= 0x00000000]
+[14:51:01.241]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[14:51:01.242]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[14:51:01.242]              // -> [ROMTableBase <= 0xE00FF000]
+[14:51:01.242]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[14:51:01.244]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[14:51:01.244]              // -> [pidr1 <= 0x00000004]
+[14:51:01.244]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[14:51:01.246]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[14:51:01.247]              // -> [pidr2 <= 0x0000000A]
+[14:51:01.247]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[14:51:01.247]              // -> [jep106id <= 0x00000020]
+[14:51:01.247]          </block>
+[14:51:01.247]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[14:51:01.247]            // if-block "jep106id != 0x20"
+[14:51:01.247]              // =>  FALSE
+[14:51:01.247]            // skip if-block "jep106id != 0x20"
+[14:51:01.247]          </control>
+[14:51:01.247]        </sequence>
+[14:51:01.248]    </block>
+[14:51:01.248]  </sequence>
+[14:51:01.248]  
+[14:51:01.272]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[14:51:01.272]  
+[14:51:01.272]  <debugvars>
+[14:51:01.272]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[14:51:01.273]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[14:51:01.273]    __dp=0x00000000
+[14:51:01.273]    __ap=0x00000000
+[14:51:01.273]    __traceout=0x00000000   (Trace Disabled)
+[14:51:01.273]    __errorcontrol=0x00000000   (Skip Errors="False")
+[14:51:01.274]    DbgMCU_CR=0x00000007
+[14:51:01.274]  </debugvars>
+[14:51:01.274]  
+[14:51:01.274]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[14:51:01.274]    <block atomic="false" info="">
+[14:51:01.274]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[14:51:01.276]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[14:51:01.276]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[14:51:01.278]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[14:51:01.278]    </block>
+[14:51:01.278]  </sequence>
+[14:51:01.278]  
+[14:53:32.520]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[14:53:32.520]  
+[14:53:32.521]  <debugvars>
+[14:53:32.521]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[14:53:32.521]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[14:53:32.521]    __dp=0x00000000
+[14:53:32.522]    __ap=0x00000000
+[14:53:32.522]    __traceout=0x00000000   (Trace Disabled)
+[14:53:32.522]    __errorcontrol=0x00000000   (Skip Errors="False")
+[14:53:32.522]    DbgMCU_CR=0x00000007
+[14:53:32.522]  </debugvars>
+[14:53:32.523]  
+[14:53:32.523]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[14:53:32.523]    <block atomic="false" info="">
+[14:53:32.523]      Sequence("CheckID");
+[14:53:32.523]        <sequence name="CheckID" Pname="" disable="false" info="">
+[14:53:32.524]          <block atomic="false" info="">
+[14:53:32.524]            __var pidr1 = 0;
+[14:53:32.524]              // -> [pidr1 <= 0x00000000]
+[14:53:32.524]            __var pidr2 = 0;
+[14:53:32.524]              // -> [pidr2 <= 0x00000000]
+[14:53:32.524]            __var jep106id = 0;
+[14:53:32.525]              // -> [jep106id <= 0x00000000]
+[14:53:32.525]            __var ROMTableBase = 0;
+[14:53:32.525]              // -> [ROMTableBase <= 0x00000000]
+[14:53:32.525]            __ap = 0;      // AHB-AP
+[14:53:32.526]              // -> [__ap <= 0x00000000]
+[14:53:32.526]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[14:53:32.527]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[14:53:32.527]              // -> [ROMTableBase <= 0xE00FF000]
+[14:53:32.527]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[14:53:32.529]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[14:53:32.529]              // -> [pidr1 <= 0x00000004]
+[14:53:32.529]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[14:53:32.531]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[14:53:32.531]              // -> [pidr2 <= 0x0000000A]
+[14:53:32.531]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[14:53:32.531]              // -> [jep106id <= 0x00000020]
+[14:53:32.531]          </block>
+[14:53:32.531]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[14:53:32.532]            // if-block "jep106id != 0x20"
+[14:53:32.532]              // =>  FALSE
+[14:53:32.532]            // skip if-block "jep106id != 0x20"
+[14:53:32.532]          </control>
+[14:53:32.532]        </sequence>
+[14:53:32.532]    </block>
+[14:53:32.533]  </sequence>
+[14:53:32.533]  
+[14:53:32.557]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[14:53:32.557]  
+[14:53:32.557]  <debugvars>
+[14:53:32.557]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[14:53:32.557]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[14:53:32.558]    __dp=0x00000000
+[14:53:32.558]    __ap=0x00000000
+[14:53:32.558]    __traceout=0x00000000   (Trace Disabled)
+[14:53:32.558]    __errorcontrol=0x00000000   (Skip Errors="False")
+[14:53:32.559]    DbgMCU_CR=0x00000007
+[14:53:32.559]  </debugvars>
+[14:53:32.559]  
+[14:53:32.559]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[14:53:32.560]    <block atomic="false" info="">
+[14:53:32.560]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[14:53:32.561]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[14:53:32.562]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[14:53:32.563]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[14:53:32.563]    </block>
+[14:53:32.563]  </sequence>
+[14:53:32.563]  
+[14:56:01.137]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[14:56:01.137]  
+[14:56:01.138]  <debugvars>
+[14:56:01.138]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[14:56:01.138]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[14:56:01.138]    __dp=0x00000000
+[14:56:01.138]    __ap=0x00000000
+[14:56:01.139]    __traceout=0x00000000   (Trace Disabled)
+[14:56:01.139]    __errorcontrol=0x00000000   (Skip Errors="False")
+[14:56:01.139]    DbgMCU_CR=0x00000007
+[14:56:01.139]  </debugvars>
+[14:56:01.139]  
+[14:56:01.139]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[14:56:01.140]    <block atomic="false" info="">
+[14:56:01.140]      Sequence("CheckID");
+[14:56:01.140]        <sequence name="CheckID" Pname="" disable="false" info="">
+[14:56:01.140]          <block atomic="false" info="">
+[14:56:01.140]            __var pidr1 = 0;
+[14:56:01.140]              // -> [pidr1 <= 0x00000000]
+[14:56:01.141]            __var pidr2 = 0;
+[14:56:01.141]              // -> [pidr2 <= 0x00000000]
+[14:56:01.141]            __var jep106id = 0;
+[14:56:01.141]              // -> [jep106id <= 0x00000000]
+[14:56:01.141]            __var ROMTableBase = 0;
+[14:56:01.141]              // -> [ROMTableBase <= 0x00000000]
+[14:56:01.142]            __ap = 0;      // AHB-AP
+[14:56:01.142]              // -> [__ap <= 0x00000000]
+[14:56:01.142]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[14:56:01.143]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[14:56:01.143]              // -> [ROMTableBase <= 0xE00FF000]
+[14:56:01.143]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[14:56:01.145]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[14:56:01.145]              // -> [pidr1 <= 0x00000004]
+[14:56:01.145]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[14:56:01.147]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[14:56:01.147]              // -> [pidr2 <= 0x0000000A]
+[14:56:01.147]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[14:56:01.147]              // -> [jep106id <= 0x00000020]
+[14:56:01.148]          </block>
+[14:56:01.148]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[14:56:01.148]            // if-block "jep106id != 0x20"
+[14:56:01.148]              // =>  FALSE
+[14:56:01.148]            // skip if-block "jep106id != 0x20"
+[14:56:01.148]          </control>
+[14:56:01.148]        </sequence>
+[14:56:01.149]    </block>
+[14:56:01.149]  </sequence>
+[14:56:01.149]  
+[14:56:01.172]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[14:56:01.172]  
+[14:56:01.172]  <debugvars>
+[14:56:01.172]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[14:56:01.173]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[14:56:01.173]    __dp=0x00000000
+[14:56:01.173]    __ap=0x00000000
+[14:56:01.173]    __traceout=0x00000000   (Trace Disabled)
+[14:56:01.173]    __errorcontrol=0x00000000   (Skip Errors="False")
+[14:56:01.174]    DbgMCU_CR=0x00000007
+[14:56:01.174]  </debugvars>
+[14:56:01.174]  
+[14:56:01.174]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[14:56:01.174]    <block atomic="false" info="">
+[14:56:01.174]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[14:56:01.176]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[14:56:01.176]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[14:56:01.177]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[14:56:01.178]    </block>
+[14:56:01.178]  </sequence>
+[14:56:01.178]  
+[14:59:04.291]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[14:59:04.291]  
+[14:59:04.292]  <debugvars>
+[14:59:04.292]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[14:59:04.292]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[14:59:04.293]    __dp=0x00000000
+[14:59:04.293]    __ap=0x00000000
+[14:59:04.293]    __traceout=0x00000000   (Trace Disabled)
+[14:59:04.293]    __errorcontrol=0x00000000   (Skip Errors="False")
+[14:59:04.293]    DbgMCU_CR=0x00000007
+[14:59:04.294]  </debugvars>
+[14:59:04.294]  
+[14:59:04.294]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[14:59:04.294]    <block atomic="false" info="">
+[14:59:04.294]      Sequence("CheckID");
+[14:59:04.294]        <sequence name="CheckID" Pname="" disable="false" info="">
+[14:59:04.295]          <block atomic="false" info="">
+[14:59:04.295]            __var pidr1 = 0;
+[14:59:04.295]              // -> [pidr1 <= 0x00000000]
+[14:59:04.295]            __var pidr2 = 0;
+[14:59:04.296]              // -> [pidr2 <= 0x00000000]
+[14:59:04.296]            __var jep106id = 0;
+[14:59:04.296]              // -> [jep106id <= 0x00000000]
+[14:59:04.296]            __var ROMTableBase = 0;
+[14:59:04.296]              // -> [ROMTableBase <= 0x00000000]
+[14:59:04.296]            __ap = 0;      // AHB-AP
+[14:59:04.297]              // -> [__ap <= 0x00000000]
+[14:59:04.297]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[14:59:04.298]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[14:59:04.298]              // -> [ROMTableBase <= 0xE00FF000]
+[14:59:04.298]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[14:59:04.300]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[14:59:04.300]              // -> [pidr1 <= 0x00000004]
+[14:59:04.300]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[14:59:04.302]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[14:59:04.302]              // -> [pidr2 <= 0x0000000A]
+[14:59:04.302]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[14:59:04.302]              // -> [jep106id <= 0x00000020]
+[14:59:04.303]          </block>
+[14:59:04.303]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[14:59:04.303]            // if-block "jep106id != 0x20"
+[14:59:04.303]              // =>  FALSE
+[14:59:04.303]            // skip if-block "jep106id != 0x20"
+[14:59:04.304]          </control>
+[14:59:04.304]        </sequence>
+[14:59:04.304]    </block>
+[14:59:04.304]  </sequence>
+[14:59:04.304]  
+[14:59:04.328]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[14:59:04.328]  
+[14:59:04.328]  <debugvars>
+[14:59:04.328]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[14:59:04.328]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[14:59:04.329]    __dp=0x00000000
+[14:59:04.329]    __ap=0x00000000
+[14:59:04.329]    __traceout=0x00000000   (Trace Disabled)
+[14:59:04.329]    __errorcontrol=0x00000000   (Skip Errors="False")
+[14:59:04.329]    DbgMCU_CR=0x00000007
+[14:59:04.330]  </debugvars>
+[14:59:04.330]  
+[14:59:04.330]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[14:59:04.330]    <block atomic="false" info="">
+[14:59:04.330]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[14:59:04.332]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[14:59:04.332]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[14:59:04.333]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[14:59:04.333]    </block>
+[14:59:04.334]  </sequence>
+[14:59:04.334]  
+[15:00:23.388]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[15:00:23.388]  
+[15:00:23.388]  <debugvars>
+[15:00:23.388]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:00:23.388]    __connection=0x00020001   (Connection Type="Debug", Reset Type="Reset Error")
+[15:00:23.389]    __dp=0x00000000
+[15:00:23.389]    __ap=0x00000000
+[15:00:23.389]    __traceout=0x00000000   (Trace Disabled)
+[15:00:23.389]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:00:23.389]    DbgMCU_CR=0x00000007
+[15:00:23.390]  </debugvars>
+[15:00:23.390]  
+[15:00:23.390]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[15:00:23.390]    <block atomic="false" info="">
+[15:00:23.390]      Sequence("CheckID");
+[15:00:23.391]        <sequence name="CheckID" Pname="" disable="false" info="">
+[15:00:23.391]          <block atomic="false" info="">
+[15:00:23.391]            __var pidr1 = 0;
+[15:00:23.391]              // -> [pidr1 <= 0x00000000]
+[15:00:23.391]            __var pidr2 = 0;
+[15:00:23.392]              // -> [pidr2 <= 0x00000000]
+[15:00:23.392]            __var jep106id = 0;
+[15:00:23.392]              // -> [jep106id <= 0x00000000]
+[15:00:23.392]            __var ROMTableBase = 0;
+[15:00:23.392]              // -> [ROMTableBase <= 0x00000000]
+[15:00:23.393]            __ap = 0;      // AHB-AP
+[15:00:23.393]              // -> [__ap <= 0x00000000]
+[15:00:23.393]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[15:00:23.394]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[15:00:23.394]              // -> [ROMTableBase <= 0xE00FF000]
+[15:00:23.394]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[15:00:23.397]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[15:00:23.397]              // -> [pidr1 <= 0x00000004]
+[15:00:23.397]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[15:00:23.399]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[15:00:23.399]              // -> [pidr2 <= 0x0000000A]
+[15:00:23.399]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[15:00:23.399]              // -> [jep106id <= 0x00000020]
+[15:00:23.399]          </block>
+[15:00:23.400]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[15:00:23.400]            // if-block "jep106id != 0x20"
+[15:00:23.400]              // =>  FALSE
+[15:00:23.400]            // skip if-block "jep106id != 0x20"
+[15:00:23.401]          </control>
+[15:00:23.401]        </sequence>
+[15:00:23.401]    </block>
+[15:00:23.401]  </sequence>
+[15:00:23.401]  
+[15:00:23.425]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[15:00:23.425]  
+[15:00:23.425]  <debugvars>
+[15:00:23.425]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:00:23.425]    __connection=0x00020001   (Connection Type="Debug", Reset Type="Reset Error")
+[15:00:23.426]    __dp=0x00000000
+[15:00:23.426]    __ap=0x00000000
+[15:00:23.426]    __traceout=0x00000000   (Trace Disabled)
+[15:00:23.426]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:00:23.426]    DbgMCU_CR=0x00000007
+[15:00:23.427]  </debugvars>
+[15:00:23.427]  
+[15:00:23.427]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[15:00:23.427]    <block atomic="false" info="">
+[15:00:23.428]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[15:00:23.429]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[15:00:23.429]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[15:00:23.431]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[15:00:23.431]    </block>
+[15:00:23.431]  </sequence>
+[15:00:23.431]  
+[15:01:31.656]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[15:01:31.656]  
+[15:01:31.657]  <debugvars>
+[15:01:31.657]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:01:31.658]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:01:31.658]    __dp=0x00000000
+[15:01:31.658]    __ap=0x00000000
+[15:01:31.658]    __traceout=0x00000000   (Trace Disabled)
+[15:01:31.658]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:01:31.659]    DbgMCU_CR=0x00000007
+[15:01:31.659]  </debugvars>
+[15:01:31.659]  
+[15:01:31.660]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[15:01:31.660]    <block atomic="false" info="">
+[15:01:31.660]      Sequence("CheckID");
+[15:01:31.660]        <sequence name="CheckID" Pname="" disable="false" info="">
+[15:01:31.660]          <block atomic="false" info="">
+[15:01:31.660]            __var pidr1 = 0;
+[15:01:31.660]              // -> [pidr1 <= 0x00000000]
+[15:01:31.660]            __var pidr2 = 0;
+[15:01:31.660]              // -> [pidr2 <= 0x00000000]
+[15:01:31.661]            __var jep106id = 0;
+[15:01:31.661]              // -> [jep106id <= 0x00000000]
+[15:01:31.661]            __var ROMTableBase = 0;
+[15:01:31.661]              // -> [ROMTableBase <= 0x00000000]
+[15:01:31.661]            __ap = 0;      // AHB-AP
+[15:01:31.662]              // -> [__ap <= 0x00000000]
+[15:01:31.662]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[15:01:31.663]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[15:01:31.663]              // -> [ROMTableBase <= 0xE00FF000]
+[15:01:31.663]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[15:01:31.665]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[15:01:31.666]              // -> [pidr1 <= 0x00000004]
+[15:01:31.666]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[15:01:31.668]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[15:01:31.668]              // -> [pidr2 <= 0x0000000A]
+[15:01:31.668]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[15:01:31.668]              // -> [jep106id <= 0x00000020]
+[15:01:31.669]          </block>
+[15:01:31.669]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[15:01:31.669]            // if-block "jep106id != 0x20"
+[15:01:31.669]              // =>  FALSE
+[15:01:31.669]            // skip if-block "jep106id != 0x20"
+[15:01:31.670]          </control>
+[15:01:31.670]        </sequence>
+[15:01:31.670]    </block>
+[15:01:31.670]  </sequence>
+[15:01:31.670]  
+[15:01:31.694]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[15:01:31.694]  
+[15:01:31.695]  <debugvars>
+[15:01:31.695]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:01:31.695]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:01:31.695]    __dp=0x00000000
+[15:01:31.695]    __ap=0x00000000
+[15:01:31.696]    __traceout=0x00000000   (Trace Disabled)
+[15:01:31.696]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:01:31.696]    DbgMCU_CR=0x00000007
+[15:01:31.696]  </debugvars>
+[15:01:31.696]  
+[15:01:31.697]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[15:01:31.697]    <block atomic="false" info="">
+[15:01:31.697]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[15:01:31.698]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[15:01:31.699]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[15:01:31.700]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[15:01:31.700]    </block>
+[15:01:31.701]  </sequence>
+[15:01:31.701]  
+[15:04:48.977]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[15:04:48.977]  
+[15:04:48.978]  <debugvars>
+[15:04:48.978]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:04:48.978]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:04:48.979]    __dp=0x00000000
+[15:04:48.979]    __ap=0x00000000
+[15:04:48.979]    __traceout=0x00000000   (Trace Disabled)
+[15:04:48.979]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:04:48.980]    DbgMCU_CR=0x00000007
+[15:04:48.980]  </debugvars>
+[15:04:48.980]  
+[15:04:48.980]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[15:04:48.980]    <block atomic="false" info="">
+[15:04:48.980]      Sequence("CheckID");
+[15:04:48.981]        <sequence name="CheckID" Pname="" disable="false" info="">
+[15:04:48.981]          <block atomic="false" info="">
+[15:04:48.981]            __var pidr1 = 0;
+[15:04:48.981]              // -> [pidr1 <= 0x00000000]
+[15:04:48.981]            __var pidr2 = 0;
+[15:04:48.981]              // -> [pidr2 <= 0x00000000]
+[15:04:48.982]            __var jep106id = 0;
+[15:04:48.982]              // -> [jep106id <= 0x00000000]
+[15:04:48.982]            __var ROMTableBase = 0;
+[15:04:48.982]              // -> [ROMTableBase <= 0x00000000]
+[15:04:48.982]            __ap = 0;      // AHB-AP
+[15:04:48.982]              // -> [__ap <= 0x00000000]
+[15:04:48.983]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[15:04:48.984]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[15:04:48.984]              // -> [ROMTableBase <= 0xE00FF000]
+[15:04:48.984]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[15:04:48.986]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[15:04:48.987]              // -> [pidr1 <= 0x00000004]
+[15:04:48.987]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[15:04:48.988]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[15:04:48.988]              // -> [pidr2 <= 0x0000000A]
+[15:04:48.989]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[15:04:48.989]              // -> [jep106id <= 0x00000020]
+[15:04:48.989]          </block>
+[15:04:48.989]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[15:04:48.989]            // if-block "jep106id != 0x20"
+[15:04:48.990]              // =>  FALSE
+[15:04:48.990]            // skip if-block "jep106id != 0x20"
+[15:04:48.990]          </control>
+[15:04:48.990]        </sequence>
+[15:04:48.990]    </block>
+[15:04:48.991]  </sequence>
+[15:04:48.991]  
+[15:04:49.014]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[15:04:49.014]  
+[15:04:49.015]  <debugvars>
+[15:04:49.015]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:04:49.015]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:04:49.015]    __dp=0x00000000
+[15:04:49.015]    __ap=0x00000000
+[15:04:49.016]    __traceout=0x00000000   (Trace Disabled)
+[15:04:49.016]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:04:49.016]    DbgMCU_CR=0x00000007
+[15:04:49.016]  </debugvars>
+[15:04:49.016]  
+[15:04:49.016]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[15:04:49.017]    <block atomic="false" info="">
+[15:04:49.017]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[15:04:49.018]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[15:04:49.018]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[15:04:49.020]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[15:04:49.020]    </block>
+[15:04:49.020]  </sequence>
+[15:04:49.020]  
+[15:08:12.226]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[15:08:12.226]  
+[15:08:12.227]  <debugvars>
+[15:08:12.227]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:08:12.227]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:08:12.227]    __dp=0x00000000
+[15:08:12.228]    __ap=0x00000000
+[15:08:12.228]    __traceout=0x00000000   (Trace Disabled)
+[15:08:12.228]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:08:12.228]    DbgMCU_CR=0x00000007
+[15:08:12.228]  </debugvars>
+[15:08:12.228]  
+[15:08:12.229]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[15:08:12.229]    <block atomic="false" info="">
+[15:08:12.229]      Sequence("CheckID");
+[15:08:12.229]        <sequence name="CheckID" Pname="" disable="false" info="">
+[15:08:12.229]          <block atomic="false" info="">
+[15:08:12.230]            __var pidr1 = 0;
+[15:08:12.230]              // -> [pidr1 <= 0x00000000]
+[15:08:12.230]            __var pidr2 = 0;
+[15:08:12.230]              // -> [pidr2 <= 0x00000000]
+[15:08:12.230]            __var jep106id = 0;
+[15:08:12.230]              // -> [jep106id <= 0x00000000]
+[15:08:12.231]            __var ROMTableBase = 0;
+[15:08:12.231]              // -> [ROMTableBase <= 0x00000000]
+[15:08:12.231]            __ap = 0;      // AHB-AP
+[15:08:12.231]              // -> [__ap <= 0x00000000]
+[15:08:12.231]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[15:08:12.232]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[15:08:12.232]              // -> [ROMTableBase <= 0xE00FF000]
+[15:08:12.233]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[15:08:12.234]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[15:08:12.234]              // -> [pidr1 <= 0x00000004]
+[15:08:12.235]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[15:08:12.236]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[15:08:12.236]              // -> [pidr2 <= 0x0000000A]
+[15:08:12.236]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[15:08:12.237]              // -> [jep106id <= 0x00000020]
+[15:08:12.237]          </block>
+[15:08:12.237]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[15:08:12.237]            // if-block "jep106id != 0x20"
+[15:08:12.237]              // =>  FALSE
+[15:08:12.237]            // skip if-block "jep106id != 0x20"
+[15:08:12.238]          </control>
+[15:08:12.238]        </sequence>
+[15:08:12.238]    </block>
+[15:08:12.238]  </sequence>
+[15:08:12.238]  
+[15:08:12.261]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[15:08:12.261]  
+[15:08:12.262]  <debugvars>
+[15:08:12.262]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:08:12.262]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:08:12.262]    __dp=0x00000000
+[15:08:12.262]    __ap=0x00000000
+[15:08:12.263]    __traceout=0x00000000   (Trace Disabled)
+[15:08:12.263]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:08:12.263]    DbgMCU_CR=0x00000007
+[15:08:12.263]  </debugvars>
+[15:08:12.263]  
+[15:08:12.264]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[15:08:12.264]    <block atomic="false" info="">
+[15:08:12.264]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[15:08:12.265]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[15:08:12.266]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[15:08:12.267]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[15:08:12.267]    </block>
+[15:08:12.267]  </sequence>
+[15:08:12.267]  
+[15:10:20.516]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[15:10:20.516]  
+[15:10:20.517]  <debugvars>
+[15:10:20.517]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:10:20.517]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:10:20.517]    __dp=0x00000000
+[15:10:20.517]    __ap=0x00000000
+[15:10:20.517]    __traceout=0x00000000   (Trace Disabled)
+[15:10:20.518]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:10:20.518]    DbgMCU_CR=0x00000007
+[15:10:20.518]  </debugvars>
+[15:10:20.518]  
+[15:10:20.518]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[15:10:20.519]    <block atomic="false" info="">
+[15:10:20.519]      Sequence("CheckID");
+[15:10:20.519]        <sequence name="CheckID" Pname="" disable="false" info="">
+[15:10:20.520]          <block atomic="false" info="">
+[15:10:20.520]            __var pidr1 = 0;
+[15:10:20.520]              // -> [pidr1 <= 0x00000000]
+[15:10:20.520]            __var pidr2 = 0;
+[15:10:20.520]              // -> [pidr2 <= 0x00000000]
+[15:10:20.520]            __var jep106id = 0;
+[15:10:20.521]              // -> [jep106id <= 0x00000000]
+[15:10:20.521]            __var ROMTableBase = 0;
+[15:10:20.521]              // -> [ROMTableBase <= 0x00000000]
+[15:10:20.521]            __ap = 0;      // AHB-AP
+[15:10:20.521]              // -> [__ap <= 0x00000000]
+[15:10:20.522]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[15:10:20.523]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[15:10:20.523]              // -> [ROMTableBase <= 0xE00FF000]
+[15:10:20.523]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[15:10:20.525]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[15:10:20.525]              // -> [pidr1 <= 0x00000004]
+[15:10:20.525]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[15:10:20.527]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[15:10:20.527]              // -> [pidr2 <= 0x0000000A]
+[15:10:20.528]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[15:10:20.528]              // -> [jep106id <= 0x00000020]
+[15:10:20.528]          </block>
+[15:10:20.528]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[15:10:20.528]            // if-block "jep106id != 0x20"
+[15:10:20.528]              // =>  FALSE
+[15:10:20.529]            // skip if-block "jep106id != 0x20"
+[15:10:20.529]          </control>
+[15:10:20.529]        </sequence>
+[15:10:20.529]    </block>
+[15:10:20.529]  </sequence>
+[15:10:20.529]  
+[15:10:20.553]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[15:10:20.553]  
+[15:10:20.554]  <debugvars>
+[15:10:20.554]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:10:20.554]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:10:20.554]    __dp=0x00000000
+[15:10:20.554]    __ap=0x00000000
+[15:10:20.555]    __traceout=0x00000000   (Trace Disabled)
+[15:10:20.555]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:10:20.555]    DbgMCU_CR=0x00000007
+[15:10:20.555]  </debugvars>
+[15:10:20.555]  
+[15:10:20.556]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[15:10:20.556]    <block atomic="false" info="">
+[15:10:20.556]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[15:10:20.557]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[15:10:20.558]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[15:10:20.559]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[15:10:20.559]    </block>
+[15:10:20.559]  </sequence>
+[15:10:20.560]  
+[15:11:07.342]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[15:11:07.342]  
+[15:11:07.343]  <debugvars>
+[15:11:07.344]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:11:07.344]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:11:07.344]    __dp=0x00000000
+[15:11:07.344]    __ap=0x00000000
+[15:11:07.344]    __traceout=0x00000000   (Trace Disabled)
+[15:11:07.345]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:11:07.345]    DbgMCU_CR=0x00000007
+[15:11:07.345]  </debugvars>
+[15:11:07.345]  
+[15:11:07.345]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[15:11:07.345]    <block atomic="false" info="">
+[15:11:07.346]      Sequence("CheckID");
+[15:11:07.346]        <sequence name="CheckID" Pname="" disable="false" info="">
+[15:11:07.347]          <block atomic="false" info="">
+[15:11:07.347]            __var pidr1 = 0;
+[15:11:07.347]              // -> [pidr1 <= 0x00000000]
+[15:11:07.347]            __var pidr2 = 0;
+[15:11:07.347]              // -> [pidr2 <= 0x00000000]
+[15:11:07.347]            __var jep106id = 0;
+[15:11:07.348]              // -> [jep106id <= 0x00000000]
+[15:11:07.348]            __var ROMTableBase = 0;
+[15:11:07.348]              // -> [ROMTableBase <= 0x00000000]
+[15:11:07.348]            __ap = 0;      // AHB-AP
+[15:11:07.348]              // -> [__ap <= 0x00000000]
+[15:11:07.348]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[15:11:07.350]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[15:11:07.350]              // -> [ROMTableBase <= 0xE00FF000]
+[15:11:07.350]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[15:11:07.352]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[15:11:07.352]              // -> [pidr1 <= 0x00000004]
+[15:11:07.352]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[15:11:07.353]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[15:11:07.354]              // -> [pidr2 <= 0x0000000A]
+[15:11:07.354]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[15:11:07.354]              // -> [jep106id <= 0x00000020]
+[15:11:07.354]          </block>
+[15:11:07.354]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[15:11:07.355]            // if-block "jep106id != 0x20"
+[15:11:07.355]              // =>  FALSE
+[15:11:07.355]            // skip if-block "jep106id != 0x20"
+[15:11:07.355]          </control>
+[15:11:07.355]        </sequence>
+[15:11:07.356]    </block>
+[15:11:07.356]  </sequence>
+[15:11:07.356]  
+[15:11:07.380]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[15:11:07.380]  
+[15:11:07.380]  <debugvars>
+[15:11:07.380]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:11:07.380]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:11:07.381]    __dp=0x00000000
+[15:11:07.381]    __ap=0x00000000
+[15:11:07.381]    __traceout=0x00000000   (Trace Disabled)
+[15:11:07.381]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:11:07.381]    DbgMCU_CR=0x00000007
+[15:11:07.382]  </debugvars>
+[15:11:07.382]  
+[15:11:07.382]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[15:11:07.382]    <block atomic="false" info="">
+[15:11:07.382]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[15:11:07.384]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[15:11:07.384]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[15:11:07.386]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[15:11:07.386]    </block>
+[15:11:07.386]  </sequence>
+[15:11:07.386]  
+[15:18:29.393]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[15:18:29.393]  
+[15:18:29.394]  <debugvars>
+[15:18:29.394]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:18:29.394]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:18:29.394]    __dp=0x00000000
+[15:18:29.395]    __ap=0x00000000
+[15:18:29.395]    __traceout=0x00000000   (Trace Disabled)
+[15:18:29.395]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:18:29.395]    DbgMCU_CR=0x00000007
+[15:18:29.395]  </debugvars>
+[15:18:29.395]  
+[15:18:29.396]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[15:18:29.396]    <block atomic="false" info="">
+[15:18:29.396]      Sequence("CheckID");
+[15:18:29.396]        <sequence name="CheckID" Pname="" disable="false" info="">
+[15:18:29.396]          <block atomic="false" info="">
+[15:18:29.396]            __var pidr1 = 0;
+[15:18:29.397]              // -> [pidr1 <= 0x00000000]
+[15:18:29.397]            __var pidr2 = 0;
+[15:18:29.397]              // -> [pidr2 <= 0x00000000]
+[15:18:29.397]            __var jep106id = 0;
+[15:18:29.397]              // -> [jep106id <= 0x00000000]
+[15:18:29.397]            __var ROMTableBase = 0;
+[15:18:29.397]              // -> [ROMTableBase <= 0x00000000]
+[15:18:29.398]            __ap = 0;      // AHB-AP
+[15:18:29.398]              // -> [__ap <= 0x00000000]
+[15:18:29.398]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[15:18:29.399]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[15:18:29.399]              // -> [ROMTableBase <= 0xE00FF000]
+[15:18:29.399]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[15:18:29.401]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[15:18:29.401]              // -> [pidr1 <= 0x00000004]
+[15:18:29.401]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[15:18:29.402]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[15:18:29.403]              // -> [pidr2 <= 0x0000000A]
+[15:18:29.403]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[15:18:29.403]              // -> [jep106id <= 0x00000020]
+[15:18:29.403]          </block>
+[15:18:29.403]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[15:18:29.403]            // if-block "jep106id != 0x20"
+[15:18:29.404]              // =>  FALSE
+[15:18:29.404]            // skip if-block "jep106id != 0x20"
+[15:18:29.404]          </control>
+[15:18:29.404]        </sequence>
+[15:18:29.404]    </block>
+[15:18:29.404]  </sequence>
+[15:18:29.405]  
+[15:18:29.428]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[15:18:29.428]  
+[15:18:29.428]  <debugvars>
+[15:18:29.429]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:18:29.429]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:18:29.429]    __dp=0x00000000
+[15:18:29.429]    __ap=0x00000000
+[15:18:29.430]    __traceout=0x00000000   (Trace Disabled)
+[15:18:29.430]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:18:29.430]    DbgMCU_CR=0x00000007
+[15:18:29.430]  </debugvars>
+[15:18:29.430]  
+[15:18:29.430]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[15:18:29.431]    <block atomic="false" info="">
+[15:18:29.431]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[15:18:29.432]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[15:18:29.432]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[15:18:29.434]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[15:18:29.434]    </block>
+[15:18:29.434]  </sequence>
+[15:18:29.434]  
+[15:46:19.856]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[15:46:19.856]  
+[15:46:19.856]  <debugvars>
+[15:46:19.856]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:46:19.857]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:46:19.857]    __dp=0x00000000
+[15:46:19.857]    __ap=0x00000000
+[15:46:19.857]    __traceout=0x00000000   (Trace Disabled)
+[15:46:19.857]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:46:19.857]    DbgMCU_CR=0x00000007
+[15:46:19.858]  </debugvars>
+[15:46:19.858]  
+[15:46:19.858]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[15:46:19.858]    <block atomic="false" info="">
+[15:46:19.858]      Sequence("CheckID");
+[15:46:19.858]        <sequence name="CheckID" Pname="" disable="false" info="">
+[15:46:19.859]          <block atomic="false" info="">
+[15:46:19.859]            __var pidr1 = 0;
+[15:46:19.859]              // -> [pidr1 <= 0x00000000]
+[15:46:19.859]            __var pidr2 = 0;
+[15:46:19.859]              // -> [pidr2 <= 0x00000000]
+[15:46:19.859]            __var jep106id = 0;
+[15:46:19.860]              // -> [jep106id <= 0x00000000]
+[15:46:19.860]            __var ROMTableBase = 0;
+[15:46:19.860]              // -> [ROMTableBase <= 0x00000000]
+[15:46:19.860]            __ap = 0;      // AHB-AP
+[15:46:19.860]              // -> [__ap <= 0x00000000]
+[15:46:19.861]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[15:46:19.862]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[15:46:19.862]              // -> [ROMTableBase <= 0xE00FF000]
+[15:46:19.862]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[15:46:19.864]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[15:46:19.864]              // -> [pidr1 <= 0x00000004]
+[15:46:19.864]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[15:46:19.866]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[15:46:19.866]              // -> [pidr2 <= 0x0000000A]
+[15:46:19.866]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[15:46:19.866]              // -> [jep106id <= 0x00000020]
+[15:46:19.866]          </block>
+[15:46:19.866]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[15:46:19.867]            // if-block "jep106id != 0x20"
+[15:46:19.867]              // =>  FALSE
+[15:46:19.867]            // skip if-block "jep106id != 0x20"
+[15:46:19.867]          </control>
+[15:46:19.867]        </sequence>
+[15:46:19.867]    </block>
+[15:46:19.868]  </sequence>
+[15:46:19.868]  
+[15:46:19.891]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[15:46:19.891]  
+[15:46:19.892]  <debugvars>
+[15:46:19.892]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:46:19.892]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:46:19.892]    __dp=0x00000000
+[15:46:19.892]    __ap=0x00000000
+[15:46:19.893]    __traceout=0x00000000   (Trace Disabled)
+[15:46:19.893]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:46:19.893]    DbgMCU_CR=0x00000007
+[15:46:19.893]  </debugvars>
+[15:46:19.893]  
+[15:46:19.894]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[15:46:19.894]    <block atomic="false" info="">
+[15:46:19.894]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[15:46:19.895]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[15:46:19.895]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[15:46:19.897]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[15:46:19.897]    </block>
+[15:46:19.897]  </sequence>
+[15:46:19.898]  
+[15:47:13.219]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[15:47:13.219]  
+[15:47:13.220]  <debugvars>
+[15:47:13.220]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:47:13.220]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:47:13.220]    __dp=0x00000000
+[15:47:13.220]    __ap=0x00000000
+[15:47:13.221]    __traceout=0x00000000   (Trace Disabled)
+[15:47:13.221]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:47:13.221]    DbgMCU_CR=0x00000007
+[15:47:13.221]  </debugvars>
+[15:47:13.221]  
+[15:47:13.221]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[15:47:13.222]    <block atomic="false" info="">
+[15:47:13.222]      Sequence("CheckID");
+[15:47:13.222]        <sequence name="CheckID" Pname="" disable="false" info="">
+[15:47:13.222]          <block atomic="false" info="">
+[15:47:13.222]            __var pidr1 = 0;
+[15:47:13.222]              // -> [pidr1 <= 0x00000000]
+[15:47:13.223]            __var pidr2 = 0;
+[15:47:13.223]              // -> [pidr2 <= 0x00000000]
+[15:47:13.223]            __var jep106id = 0;
+[15:47:13.223]              // -> [jep106id <= 0x00000000]
+[15:47:13.223]            __var ROMTableBase = 0;
+[15:47:13.223]              // -> [ROMTableBase <= 0x00000000]
+[15:47:13.224]            __ap = 0;      // AHB-AP
+[15:47:13.224]              // -> [__ap <= 0x00000000]
+[15:47:13.224]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[15:47:13.225]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[15:47:13.225]              // -> [ROMTableBase <= 0xE00FF000]
+[15:47:13.226]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[15:47:13.227]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[15:47:13.228]              // -> [pidr1 <= 0x00000004]
+[15:47:13.228]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[15:47:13.229]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[15:47:13.229]              // -> [pidr2 <= 0x0000000A]
+[15:47:13.230]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[15:47:13.230]              // -> [jep106id <= 0x00000020]
+[15:47:13.230]          </block>
+[15:47:13.230]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[15:47:13.230]            // if-block "jep106id != 0x20"
+[15:47:13.230]              // =>  FALSE
+[15:47:13.231]            // skip if-block "jep106id != 0x20"
+[15:47:13.231]          </control>
+[15:47:13.231]        </sequence>
+[15:47:13.231]    </block>
+[15:47:13.231]  </sequence>
+[15:47:13.231]  
+[15:47:13.255]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[15:47:13.255]  
+[15:47:13.256]  <debugvars>
+[15:47:13.256]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:47:13.256]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:47:13.256]    __dp=0x00000000
+[15:47:13.256]    __ap=0x00000000
+[15:47:13.257]    __traceout=0x00000000   (Trace Disabled)
+[15:47:13.257]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:47:13.257]    DbgMCU_CR=0x00000007
+[15:47:13.257]  </debugvars>
+[15:47:13.257]  
+[15:47:13.258]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[15:47:13.258]    <block atomic="false" info="">
+[15:47:13.258]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[15:47:13.260]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[15:47:13.260]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[15:47:13.261]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[15:47:13.262]    </block>
+[15:47:13.262]  </sequence>
+[15:47:13.262]  
+[15:48:21.481]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[15:48:21.481]  
+[15:48:21.481]  <debugvars>
+[15:48:21.481]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:48:21.482]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:48:21.482]    __dp=0x00000000
+[15:48:21.482]    __ap=0x00000000
+[15:48:21.482]    __traceout=0x00000000   (Trace Disabled)
+[15:48:21.482]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:48:21.482]    DbgMCU_CR=0x00000007
+[15:48:21.483]  </debugvars>
+[15:48:21.483]  
+[15:48:21.483]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[15:48:21.483]    <block atomic="false" info="">
+[15:48:21.483]      Sequence("CheckID");
+[15:48:21.483]        <sequence name="CheckID" Pname="" disable="false" info="">
+[15:48:21.484]          <block atomic="false" info="">
+[15:48:21.484]            __var pidr1 = 0;
+[15:48:21.484]              // -> [pidr1 <= 0x00000000]
+[15:48:21.484]            __var pidr2 = 0;
+[15:48:21.484]              // -> [pidr2 <= 0x00000000]
+[15:48:21.484]            __var jep106id = 0;
+[15:48:21.485]              // -> [jep106id <= 0x00000000]
+[15:48:21.485]            __var ROMTableBase = 0;
+[15:48:21.485]              // -> [ROMTableBase <= 0x00000000]
+[15:48:21.485]            __ap = 0;      // AHB-AP
+[15:48:21.485]              // -> [__ap <= 0x00000000]
+[15:48:21.485]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[15:48:21.486]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[15:48:21.487]              // -> [ROMTableBase <= 0xE00FF000]
+[15:48:21.487]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[15:48:21.489]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[15:48:21.489]              // -> [pidr1 <= 0x00000004]
+[15:48:21.489]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[15:48:21.490]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[15:48:21.491]              // -> [pidr2 <= 0x0000000A]
+[15:48:21.491]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[15:48:21.491]              // -> [jep106id <= 0x00000020]
+[15:48:21.491]          </block>
+[15:48:21.491]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[15:48:21.491]            // if-block "jep106id != 0x20"
+[15:48:21.492]              // =>  FALSE
+[15:48:21.492]            // skip if-block "jep106id != 0x20"
+[15:48:21.492]          </control>
+[15:48:21.492]        </sequence>
+[15:48:21.492]    </block>
+[15:48:21.492]  </sequence>
+[15:48:21.493]  
+[15:48:21.516]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[15:48:21.516]  
+[15:48:21.516]  <debugvars>
+[15:48:21.516]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:48:21.516]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:48:21.517]    __dp=0x00000000
+[15:48:21.517]    __ap=0x00000000
+[15:48:21.517]    __traceout=0x00000000   (Trace Disabled)
+[15:48:21.517]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:48:21.517]    DbgMCU_CR=0x00000007
+[15:48:21.517]  </debugvars>
+[15:48:21.518]  
+[15:48:21.518]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[15:48:21.518]    <block atomic="false" info="">
+[15:48:21.518]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[15:48:21.520]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[15:48:21.520]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[15:48:21.521]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[15:48:21.521]    </block>
+[15:48:21.522]  </sequence>
+[15:48:21.522]  
+[15:48:50.888]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[15:48:50.888]  
+[15:48:50.888]  <debugvars>
+[15:48:50.888]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:48:50.889]    __connection=0x00020001   (Connection Type="Debug", Reset Type="Reset Error")
+[15:48:50.889]    __dp=0x00000000
+[15:48:50.889]    __ap=0x00000000
+[15:48:50.889]    __traceout=0x00000000   (Trace Disabled)
+[15:48:50.889]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:48:50.889]    DbgMCU_CR=0x00000007
+[15:48:50.890]  </debugvars>
+[15:48:50.890]  
+[15:48:50.890]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[15:48:50.890]    <block atomic="false" info="">
+[15:48:50.890]      Sequence("CheckID");
+[15:48:50.890]        <sequence name="CheckID" Pname="" disable="false" info="">
+[15:48:50.890]          <block atomic="false" info="">
+[15:48:50.891]            __var pidr1 = 0;
+[15:48:50.891]              // -> [pidr1 <= 0x00000000]
+[15:48:50.891]            __var pidr2 = 0;
+[15:48:50.891]              // -> [pidr2 <= 0x00000000]
+[15:48:50.891]            __var jep106id = 0;
+[15:48:50.891]              // -> [jep106id <= 0x00000000]
+[15:48:50.891]            __var ROMTableBase = 0;
+[15:48:50.892]              // -> [ROMTableBase <= 0x00000000]
+[15:48:50.892]            __ap = 0;      // AHB-AP
+[15:48:50.892]              // -> [__ap <= 0x00000000]
+[15:48:50.892]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[15:48:50.893]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[15:48:50.893]              // -> [ROMTableBase <= 0xE00FF000]
+[15:48:50.893]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[15:48:50.895]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[15:48:50.895]              // -> [pidr1 <= 0x00000004]
+[15:48:50.895]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[15:48:50.897]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[15:48:50.897]              // -> [pidr2 <= 0x0000000A]
+[15:48:50.897]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[15:48:50.897]              // -> [jep106id <= 0x00000020]
+[15:48:50.897]          </block>
+[15:48:50.898]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[15:48:50.898]            // if-block "jep106id != 0x20"
+[15:48:50.898]              // =>  FALSE
+[15:48:50.898]            // skip if-block "jep106id != 0x20"
+[15:48:50.898]          </control>
+[15:48:50.898]        </sequence>
+[15:48:50.899]    </block>
+[15:48:50.899]  </sequence>
+[15:48:50.899]  
+[15:48:50.923]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[15:48:50.923]  
+[15:48:50.923]  <debugvars>
+[15:48:50.923]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:48:50.923]    __connection=0x00020001   (Connection Type="Debug", Reset Type="Reset Error")
+[15:48:50.924]    __dp=0x00000000
+[15:48:50.924]    __ap=0x00000000
+[15:48:50.924]    __traceout=0x00000000   (Trace Disabled)
+[15:48:50.924]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:48:50.924]    DbgMCU_CR=0x00000007
+[15:48:50.924]  </debugvars>
+[15:48:50.925]  
+[15:48:50.925]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[15:48:50.925]    <block atomic="false" info="">
+[15:48:50.925]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[15:48:50.926]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[15:48:50.926]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[15:48:50.928]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[15:48:50.928]    </block>
+[15:48:50.928]  </sequence>
+[15:48:50.928]  
+[15:53:54.706]  **********  Sequence "DebugCoreStart"  (Context="Recovery", Pname="", info="")
+[15:53:54.706]  
+[15:53:54.707]  <debugvars>
+[15:53:54.707]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:53:54.707]    __connection=0x00020001   (Connection Type="Debug", Reset Type="Reset Error")
+[15:53:54.707]    __dp=0x00000000
+[15:53:54.707]    __ap=0x00000000
+[15:53:54.707]    __traceout=0x00000000   (Trace Disabled)
+[15:53:54.708]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:53:54.708]    DbgMCU_CR=0x00000007
+[15:53:54.708]  </debugvars>
+[15:53:54.708]  
+[15:53:54.708]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[15:53:54.708]    <block atomic="false" info="">
+[15:53:54.708]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[15:53:54.710]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[15:53:54.710]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[15:53:54.711]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[15:53:54.712]    </block>
+[15:53:54.712]  </sequence>
+[15:53:54.712]  
+[15:54:58.537]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[15:54:58.537]  
+[15:54:58.538]  <debugvars>
+[15:54:58.538]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:54:58.538]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:54:58.538]    __dp=0x00000000
+[15:54:58.539]    __ap=0x00000000
+[15:54:58.539]    __traceout=0x00000000   (Trace Disabled)
+[15:54:58.539]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:54:58.539]    DbgMCU_CR=0x00000007
+[15:54:58.539]  </debugvars>
+[15:54:58.539]  
+[15:54:58.540]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[15:54:58.540]    <block atomic="false" info="">
+[15:54:58.540]      Sequence("CheckID");
+[15:54:58.540]        <sequence name="CheckID" Pname="" disable="false" info="">
+[15:54:58.540]          <block atomic="false" info="">
+[15:54:58.540]            __var pidr1 = 0;
+[15:54:58.541]              // -> [pidr1 <= 0x00000000]
+[15:54:58.541]            __var pidr2 = 0;
+[15:54:58.541]              // -> [pidr2 <= 0x00000000]
+[15:54:58.541]            __var jep106id = 0;
+[15:54:58.541]              // -> [jep106id <= 0x00000000]
+[15:54:58.541]            __var ROMTableBase = 0;
+[15:54:58.541]              // -> [ROMTableBase <= 0x00000000]
+[15:54:58.542]            __ap = 0;      // AHB-AP
+[15:54:58.542]              // -> [__ap <= 0x00000000]
+[15:54:58.542]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[15:54:58.543]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[15:54:58.543]              // -> [ROMTableBase <= 0xE00FF000]
+[15:54:58.543]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[15:54:58.545]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[15:54:58.545]              // -> [pidr1 <= 0x00000004]
+[15:54:58.545]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[15:54:58.547]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[15:54:58.547]              // -> [pidr2 <= 0x0000000A]
+[15:54:58.547]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[15:54:58.547]              // -> [jep106id <= 0x00000020]
+[15:54:58.547]          </block>
+[15:54:58.547]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[15:54:58.547]            // if-block "jep106id != 0x20"
+[15:54:58.547]              // =>  FALSE
+[15:54:58.548]            // skip if-block "jep106id != 0x20"
+[15:54:58.548]          </control>
+[15:54:58.548]        </sequence>
+[15:54:58.548]    </block>
+[15:54:58.549]  </sequence>
+[15:54:58.549]  
+[15:54:58.571]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[15:54:58.571]  
+[15:54:58.572]  <debugvars>
+[15:54:58.572]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:54:58.572]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:54:58.572]    __dp=0x00000000
+[15:54:58.572]    __ap=0x00000000
+[15:54:58.572]    __traceout=0x00000000   (Trace Disabled)
+[15:54:58.573]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:54:58.573]    DbgMCU_CR=0x00000007
+[15:54:58.573]  </debugvars>
+[15:54:58.573]  
+[15:54:58.573]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[15:54:58.573]    <block atomic="false" info="">
+[15:54:58.574]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[15:54:58.575]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[15:54:58.575]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[15:54:58.577]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[15:54:58.577]    </block>
+[15:54:58.577]  </sequence>
+[15:54:58.577]  
+[15:55:53.714]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[15:55:53.714]  
+[15:55:53.715]  <debugvars>
+[15:55:53.715]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:55:53.715]    __connection=0x00020001   (Connection Type="Debug", Reset Type="Reset Error")
+[15:55:53.715]    __dp=0x00000000
+[15:55:53.716]    __ap=0x00000000
+[15:55:53.716]    __traceout=0x00000000   (Trace Disabled)
+[15:55:53.716]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:55:53.716]    DbgMCU_CR=0x00000007
+[15:55:53.716]  </debugvars>
+[15:55:53.716]  
+[15:55:53.717]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[15:55:53.717]    <block atomic="false" info="">
+[15:55:53.717]      Sequence("CheckID");
+[15:55:53.717]        <sequence name="CheckID" Pname="" disable="false" info="">
+[15:55:53.717]          <block atomic="false" info="">
+[15:55:53.717]            __var pidr1 = 0;
+[15:55:53.717]              // -> [pidr1 <= 0x00000000]
+[15:55:53.718]            __var pidr2 = 0;
+[15:55:53.718]              // -> [pidr2 <= 0x00000000]
+[15:55:53.718]            __var jep106id = 0;
+[15:55:53.718]              // -> [jep106id <= 0x00000000]
+[15:55:53.718]            __var ROMTableBase = 0;
+[15:55:53.718]              // -> [ROMTableBase <= 0x00000000]
+[15:55:53.719]            __ap = 0;      // AHB-AP
+[15:55:53.719]              // -> [__ap <= 0x00000000]
+[15:55:53.719]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[15:55:53.720]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[15:55:53.720]              // -> [ROMTableBase <= 0xE00FF000]
+[15:55:53.720]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[15:55:53.722]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[15:55:53.722]              // -> [pidr1 <= 0x00000004]
+[15:55:53.722]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[15:55:53.724]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[15:55:53.724]              // -> [pidr2 <= 0x0000000A]
+[15:55:53.724]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[15:55:53.724]              // -> [jep106id <= 0x00000020]
+[15:55:53.724]          </block>
+[15:55:53.724]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[15:55:53.725]            // if-block "jep106id != 0x20"
+[15:55:53.725]              // =>  FALSE
+[15:55:53.725]            // skip if-block "jep106id != 0x20"
+[15:55:53.725]          </control>
+[15:55:53.725]        </sequence>
+[15:55:53.725]    </block>
+[15:55:53.726]  </sequence>
+[15:55:53.726]  
+[15:55:53.749]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[15:55:53.749]  
+[15:55:53.749]  <debugvars>
+[15:55:53.749]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:55:53.750]    __connection=0x00020001   (Connection Type="Debug", Reset Type="Reset Error")
+[15:55:53.750]    __dp=0x00000000
+[15:55:53.750]    __ap=0x00000000
+[15:55:53.750]    __traceout=0x00000000   (Trace Disabled)
+[15:55:53.750]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:55:53.750]    DbgMCU_CR=0x00000007
+[15:55:53.750]  </debugvars>
+[15:55:53.751]  
+[15:55:53.751]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[15:55:53.751]    <block atomic="false" info="">
+[15:55:53.751]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[15:55:53.752]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[15:55:53.753]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[15:55:53.754]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[15:55:53.754]    </block>
+[15:55:53.755]  </sequence>
+[15:55:53.755]  
+[15:56:14.209]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[15:56:14.209]  
+[15:56:14.210]  <debugvars>
+[15:56:14.211]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:56:14.211]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:56:14.211]    __dp=0x00000000
+[15:56:14.211]    __ap=0x00000000
+[15:56:14.211]    __traceout=0x00000000   (Trace Disabled)
+[15:56:14.211]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:56:14.212]    DbgMCU_CR=0x00000007
+[15:56:14.212]  </debugvars>
+[15:56:14.212]  
+[15:56:14.212]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[15:56:14.212]    <block atomic="false" info="">
+[15:56:14.212]      Sequence("CheckID");
+[15:56:14.213]        <sequence name="CheckID" Pname="" disable="false" info="">
+[15:56:14.213]          <block atomic="false" info="">
+[15:56:14.213]            __var pidr1 = 0;
+[15:56:14.213]              // -> [pidr1 <= 0x00000000]
+[15:56:14.213]            __var pidr2 = 0;
+[15:56:14.213]              // -> [pidr2 <= 0x00000000]
+[15:56:14.213]            __var jep106id = 0;
+[15:56:14.214]              // -> [jep106id <= 0x00000000]
+[15:56:14.214]            __var ROMTableBase = 0;
+[15:56:14.214]              // -> [ROMTableBase <= 0x00000000]
+[15:56:14.214]            __ap = 0;      // AHB-AP
+[15:56:14.214]              // -> [__ap <= 0x00000000]
+[15:56:14.214]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[15:56:14.215]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[15:56:14.216]              // -> [ROMTableBase <= 0xE00FF000]
+[15:56:14.216]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[15:56:14.217]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[15:56:14.218]              // -> [pidr1 <= 0x00000004]
+[15:56:14.218]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[15:56:14.219]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[15:56:14.219]              // -> [pidr2 <= 0x0000000A]
+[15:56:14.220]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[15:56:14.220]              // -> [jep106id <= 0x00000020]
+[15:56:14.220]          </block>
+[15:56:14.220]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[15:56:14.220]            // if-block "jep106id != 0x20"
+[15:56:14.220]              // =>  FALSE
+[15:56:14.221]            // skip if-block "jep106id != 0x20"
+[15:56:14.221]          </control>
+[15:56:14.221]        </sequence>
+[15:56:14.221]    </block>
+[15:56:14.221]  </sequence>
+[15:56:14.222]  
+[15:56:14.244]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[15:56:14.244]  
+[15:56:14.245]  <debugvars>
+[15:56:14.245]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:56:14.245]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:56:14.245]    __dp=0x00000000
+[15:56:14.246]    __ap=0x00000000
+[15:56:14.246]    __traceout=0x00000000   (Trace Disabled)
+[15:56:14.246]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:56:14.246]    DbgMCU_CR=0x00000007
+[15:56:14.246]  </debugvars>
+[15:56:14.246]  
+[15:56:14.247]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[15:56:14.247]    <block atomic="false" info="">
+[15:56:14.247]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[15:56:14.249]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[15:56:14.249]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[15:56:14.250]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[15:56:14.251]    </block>
+[15:56:14.251]  </sequence>
+[15:56:14.251]  
+[15:56:39.540]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[15:56:39.540]  
+[15:56:39.540]  <debugvars>
+[15:56:39.541]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:56:39.541]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:56:39.541]    __dp=0x00000000
+[15:56:39.541]    __ap=0x00000000
+[15:56:39.542]    __traceout=0x00000000   (Trace Disabled)
+[15:56:39.542]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:56:39.542]    DbgMCU_CR=0x00000007
+[15:56:39.542]  </debugvars>
+[15:56:39.542]  
+[15:56:39.542]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[15:56:39.543]    <block atomic="false" info="">
+[15:56:39.543]      Sequence("CheckID");
+[15:56:39.543]        <sequence name="CheckID" Pname="" disable="false" info="">
+[15:56:39.543]          <block atomic="false" info="">
+[15:56:39.543]            __var pidr1 = 0;
+[15:56:39.543]              // -> [pidr1 <= 0x00000000]
+[15:56:39.544]            __var pidr2 = 0;
+[15:56:39.544]              // -> [pidr2 <= 0x00000000]
+[15:56:39.544]            __var jep106id = 0;
+[15:56:39.544]              // -> [jep106id <= 0x00000000]
+[15:56:39.544]            __var ROMTableBase = 0;
+[15:56:39.544]              // -> [ROMTableBase <= 0x00000000]
+[15:56:39.544]            __ap = 0;      // AHB-AP
+[15:56:39.545]              // -> [__ap <= 0x00000000]
+[15:56:39.545]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[15:56:39.546]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[15:56:39.546]              // -> [ROMTableBase <= 0xE00FF000]
+[15:56:39.546]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[15:56:39.548]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[15:56:39.548]              // -> [pidr1 <= 0x00000004]
+[15:56:39.548]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[15:56:39.549]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[15:56:39.550]              // -> [pidr2 <= 0x0000000A]
+[15:56:39.550]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[15:56:39.550]              // -> [jep106id <= 0x00000020]
+[15:56:39.550]          </block>
+[15:56:39.550]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[15:56:39.550]            // if-block "jep106id != 0x20"
+[15:56:39.551]              // =>  FALSE
+[15:56:39.551]            // skip if-block "jep106id != 0x20"
+[15:56:39.551]          </control>
+[15:56:39.551]        </sequence>
+[15:56:39.551]    </block>
+[15:56:39.551]  </sequence>
+[15:56:39.551]  
+[15:56:39.574]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[15:56:39.574]  
+[15:56:39.574]  <debugvars>
+[15:56:39.575]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[15:56:39.575]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[15:56:39.575]    __dp=0x00000000
+[15:56:39.575]    __ap=0x00000000
+[15:56:39.575]    __traceout=0x00000000   (Trace Disabled)
+[15:56:39.575]    __errorcontrol=0x00000000   (Skip Errors="False")
+[15:56:39.576]    DbgMCU_CR=0x00000007
+[15:56:39.576]  </debugvars>
+[15:56:39.576]  
+[15:56:39.576]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[15:56:39.576]    <block atomic="false" info="">
+[15:56:39.577]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[15:56:39.578]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[15:56:39.578]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[15:56:39.579]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[15:56:39.580]    </block>
+[15:56:39.580]  </sequence>
+[15:56:39.580]  
+[16:07:21.484]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[16:07:21.484]  
+[16:07:21.485]  <debugvars>
+[16:07:21.485]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[16:07:21.485]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[16:07:21.485]    __dp=0x00000000
+[16:07:21.485]    __ap=0x00000000
+[16:07:21.485]    __traceout=0x00000000   (Trace Disabled)
+[16:07:21.486]    __errorcontrol=0x00000000   (Skip Errors="False")
+[16:07:21.486]    DbgMCU_CR=0x00000007
+[16:07:21.486]  </debugvars>
+[16:07:21.486]  
+[16:07:21.486]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[16:07:21.486]    <block atomic="false" info="">
+[16:07:21.487]      Sequence("CheckID");
+[16:07:21.487]        <sequence name="CheckID" Pname="" disable="false" info="">
+[16:07:21.487]          <block atomic="false" info="">
+[16:07:21.487]            __var pidr1 = 0;
+[16:07:21.487]              // -> [pidr1 <= 0x00000000]
+[16:07:21.488]            __var pidr2 = 0;
+[16:07:21.488]              // -> [pidr2 <= 0x00000000]
+[16:07:21.488]            __var jep106id = 0;
+[16:07:21.488]              // -> [jep106id <= 0x00000000]
+[16:07:21.488]            __var ROMTableBase = 0;
+[16:07:21.488]              // -> [ROMTableBase <= 0x00000000]
+[16:07:21.489]            __ap = 0;      // AHB-AP
+[16:07:21.489]              // -> [__ap <= 0x00000000]
+[16:07:21.489]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[16:07:21.490]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[16:07:21.490]              // -> [ROMTableBase <= 0xE00FF000]
+[16:07:21.490]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[16:07:21.492]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[16:07:21.492]              // -> [pidr1 <= 0x00000004]
+[16:07:21.492]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[16:07:21.493]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[16:07:21.494]              // -> [pidr2 <= 0x0000000A]
+[16:07:21.494]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[16:07:21.494]              // -> [jep106id <= 0x00000020]
+[16:07:21.494]          </block>
+[16:07:21.494]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[16:07:21.494]            // if-block "jep106id != 0x20"
+[16:07:21.495]              // =>  FALSE
+[16:07:21.495]            // skip if-block "jep106id != 0x20"
+[16:07:21.495]          </control>
+[16:07:21.495]        </sequence>
+[16:07:21.495]    </block>
+[16:07:21.495]  </sequence>
+[16:07:21.496]  
+[16:07:21.518]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[16:07:21.518]  
+[16:07:21.519]  <debugvars>
+[16:07:21.519]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[16:07:21.519]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[16:07:21.519]    __dp=0x00000000
+[16:07:21.520]    __ap=0x00000000
+[16:07:21.520]    __traceout=0x00000000   (Trace Disabled)
+[16:07:21.520]    __errorcontrol=0x00000000   (Skip Errors="False")
+[16:07:21.520]    DbgMCU_CR=0x00000007
+[16:07:21.520]  </debugvars>
+[16:07:21.521]  
+[16:07:21.521]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[16:07:21.521]    <block atomic="false" info="">
+[16:07:21.521]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[16:07:21.522]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[16:07:21.523]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[16:07:21.524]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[16:07:21.524]    </block>
+[16:07:21.524]  </sequence>
+[16:07:21.525]  
+[16:08:38.155]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[16:08:38.155]  
+[16:08:38.156]  <debugvars>
+[16:08:38.156]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[16:08:38.156]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[16:08:38.156]    __dp=0x00000000
+[16:08:38.157]    __ap=0x00000000
+[16:08:38.157]    __traceout=0x00000000   (Trace Disabled)
+[16:08:38.157]    __errorcontrol=0x00000000   (Skip Errors="False")
+[16:08:38.157]    DbgMCU_CR=0x00000007
+[16:08:38.157]  </debugvars>
+[16:08:38.157]  
+[16:08:38.158]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[16:08:38.158]    <block atomic="false" info="">
+[16:08:38.158]      Sequence("CheckID");
+[16:08:38.158]        <sequence name="CheckID" Pname="" disable="false" info="">
+[16:08:38.158]          <block atomic="false" info="">
+[16:08:38.158]            __var pidr1 = 0;
+[16:08:38.159]              // -> [pidr1 <= 0x00000000]
+[16:08:38.159]            __var pidr2 = 0;
+[16:08:38.159]              // -> [pidr2 <= 0x00000000]
+[16:08:38.159]            __var jep106id = 0;
+[16:08:38.159]              // -> [jep106id <= 0x00000000]
+[16:08:38.159]            __var ROMTableBase = 0;
+[16:08:38.160]              // -> [ROMTableBase <= 0x00000000]
+[16:08:38.160]            __ap = 0;      // AHB-AP
+[16:08:38.160]              // -> [__ap <= 0x00000000]
+[16:08:38.160]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[16:08:38.161]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[16:08:38.161]              // -> [ROMTableBase <= 0xE00FF000]
+[16:08:38.161]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[16:08:38.163]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[16:08:38.163]              // -> [pidr1 <= 0x00000004]
+[16:08:38.164]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[16:08:38.165]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[16:08:38.165]              // -> [pidr2 <= 0x0000000A]
+[16:08:38.165]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[16:08:38.166]              // -> [jep106id <= 0x00000020]
+[16:08:38.166]          </block>
+[16:08:38.166]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[16:08:38.166]            // if-block "jep106id != 0x20"
+[16:08:38.166]              // =>  FALSE
+[16:08:38.166]            // skip if-block "jep106id != 0x20"
+[16:08:38.167]          </control>
+[16:08:38.167]        </sequence>
+[16:08:38.167]    </block>
+[16:08:38.167]  </sequence>
+[16:08:38.167]  
+[16:08:38.191]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[16:08:38.191]  
+[16:08:38.191]  <debugvars>
+[16:08:38.192]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[16:08:38.192]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[16:08:38.192]    __dp=0x00000000
+[16:08:38.192]    __ap=0x00000000
+[16:08:38.192]    __traceout=0x00000000   (Trace Disabled)
+[16:08:38.193]    __errorcontrol=0x00000000   (Skip Errors="False")
+[16:08:38.193]    DbgMCU_CR=0x00000007
+[16:08:38.193]  </debugvars>
+[16:08:38.193]  
+[16:08:38.193]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[16:08:38.193]    <block atomic="false" info="">
+[16:08:38.194]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[16:08:38.195]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[16:08:38.196]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[16:08:38.198]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[16:08:38.198]    </block>
+[16:08:38.198]  </sequence>
+[16:08:38.198]  
+[16:10:15.174]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[16:10:15.174]  
+[16:10:15.175]  <debugvars>
+[16:10:15.175]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[16:10:15.176]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[16:10:15.176]    __dp=0x00000000
+[16:10:15.176]    __ap=0x00000000
+[16:10:15.176]    __traceout=0x00000000   (Trace Disabled)
+[16:10:15.176]    __errorcontrol=0x00000000   (Skip Errors="False")
+[16:10:15.177]    DbgMCU_CR=0x00000007
+[16:10:15.177]  </debugvars>
+[16:10:15.177]  
+[16:10:15.177]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[16:10:15.177]    <block atomic="false" info="">
+[16:10:15.177]      Sequence("CheckID");
+[16:10:15.178]        <sequence name="CheckID" Pname="" disable="false" info="">
+[16:10:15.178]          <block atomic="false" info="">
+[16:10:15.178]            __var pidr1 = 0;
+[16:10:15.178]              // -> [pidr1 <= 0x00000000]
+[16:10:15.178]            __var pidr2 = 0;
+[16:10:15.179]              // -> [pidr2 <= 0x00000000]
+[16:10:15.179]            __var jep106id = 0;
+[16:10:15.179]              // -> [jep106id <= 0x00000000]
+[16:10:15.179]            __var ROMTableBase = 0;
+[16:10:15.179]              // -> [ROMTableBase <= 0x00000000]
+[16:10:15.180]            __ap = 0;      // AHB-AP
+[16:10:15.180]              // -> [__ap <= 0x00000000]
+[16:10:15.180]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[16:10:15.181]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[16:10:15.181]              // -> [ROMTableBase <= 0xE00FF000]
+[16:10:15.182]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[16:10:15.184]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[16:10:15.184]              // -> [pidr1 <= 0x00000004]
+[16:10:15.184]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[16:10:15.185]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[16:10:15.185]              // -> [pidr2 <= 0x0000000A]
+[16:10:15.186]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[16:10:15.186]              // -> [jep106id <= 0x00000020]
+[16:10:15.186]          </block>
+[16:10:15.187]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[16:10:15.187]            // if-block "jep106id != 0x20"
+[16:10:15.187]              // =>  FALSE
+[16:10:15.187]            // skip if-block "jep106id != 0x20"
+[16:10:15.187]          </control>
+[16:10:15.187]        </sequence>
+[16:10:15.188]    </block>
+[16:10:15.188]  </sequence>
+[16:10:15.188]  
+[16:10:15.211]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[16:10:15.211]  
+[16:10:15.211]  <debugvars>
+[16:10:15.212]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[16:10:15.212]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[16:10:15.212]    __dp=0x00000000
+[16:10:15.212]    __ap=0x00000000
+[16:10:15.212]    __traceout=0x00000000   (Trace Disabled)
+[16:10:15.213]    __errorcontrol=0x00000000   (Skip Errors="False")
+[16:10:15.213]    DbgMCU_CR=0x00000007
+[16:10:15.213]  </debugvars>
+[16:10:15.213]  
+[16:10:15.213]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[16:10:15.214]    <block atomic="false" info="">
+[16:10:15.214]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[16:10:15.215]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[16:10:15.215]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[16:10:15.217]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[16:10:15.217]    </block>
+[16:10:15.217]  </sequence>
+[16:10:15.217]  
+[16:47:05.135]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[16:47:05.135]  
+[16:47:05.136]  <debugvars>
+[16:47:05.136]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[16:47:05.136]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[16:47:05.136]    __dp=0x00000000
+[16:47:05.136]    __ap=0x00000000
+[16:47:05.137]    __traceout=0x00000000   (Trace Disabled)
+[16:47:05.137]    __errorcontrol=0x00000000   (Skip Errors="False")
+[16:47:05.137]    DbgMCU_CR=0x00000007
+[16:47:05.137]  </debugvars>
+[16:47:05.137]  
+[16:47:05.138]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[16:47:05.138]    <block atomic="false" info="">
+[16:47:05.138]      Sequence("CheckID");
+[16:47:05.138]        <sequence name="CheckID" Pname="" disable="false" info="">
+[16:47:05.138]          <block atomic="false" info="">
+[16:47:05.138]            __var pidr1 = 0;
+[16:47:05.139]              // -> [pidr1 <= 0x00000000]
+[16:47:05.139]            __var pidr2 = 0;
+[16:47:05.139]              // -> [pidr2 <= 0x00000000]
+[16:47:05.139]            __var jep106id = 0;
+[16:47:05.139]              // -> [jep106id <= 0x00000000]
+[16:47:05.139]            __var ROMTableBase = 0;
+[16:47:05.139]              // -> [ROMTableBase <= 0x00000000]
+[16:47:05.140]            __ap = 0;      // AHB-AP
+[16:47:05.140]              // -> [__ap <= 0x00000000]
+[16:47:05.140]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[16:47:05.141]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[16:47:05.142]              // -> [ROMTableBase <= 0xE00FF000]
+[16:47:05.142]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[16:47:05.143]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[16:47:05.144]              // -> [pidr1 <= 0x00000004]
+[16:47:05.144]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[16:47:05.145]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[16:47:05.145]              // -> [pidr2 <= 0x0000000A]
+[16:47:05.145]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[16:47:05.146]              // -> [jep106id <= 0x00000020]
+[16:47:05.146]          </block>
+[16:47:05.146]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[16:47:05.146]            // if-block "jep106id != 0x20"
+[16:47:05.146]              // =>  FALSE
+[16:47:05.146]            // skip if-block "jep106id != 0x20"
+[16:47:05.146]          </control>
+[16:47:05.146]        </sequence>
+[16:47:05.147]    </block>
+[16:47:05.147]  </sequence>
+[16:47:05.147]  
+[16:47:05.171]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[16:47:05.171]  
+[16:47:05.171]  <debugvars>
+[16:47:05.171]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[16:47:05.172]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[16:47:05.172]    __dp=0x00000000
+[16:47:05.172]    __ap=0x00000000
+[16:47:05.172]    __traceout=0x00000000   (Trace Disabled)
+[16:47:05.172]    __errorcontrol=0x00000000   (Skip Errors="False")
+[16:47:05.172]    DbgMCU_CR=0x00000007
+[16:47:05.173]  </debugvars>
+[16:47:05.173]  
+[16:47:05.173]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[16:47:05.173]    <block atomic="false" info="">
+[16:47:05.173]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[16:47:05.175]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[16:47:05.175]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[16:47:05.176]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[16:47:05.177]    </block>
+[16:47:05.177]  </sequence>
+[16:47:05.177]  
+[16:47:11.269]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[16:47:11.269]  
+[16:47:11.270]  <debugvars>
+[16:47:11.270]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[16:47:11.270]    __connection=0x00020001   (Connection Type="Debug", Reset Type="Reset Error")
+[16:47:11.270]    __dp=0x00000000
+[16:47:11.270]    __ap=0x00000000
+[16:47:11.271]    __traceout=0x00000000   (Trace Disabled)
+[16:47:11.271]    __errorcontrol=0x00000000   (Skip Errors="False")
+[16:47:11.271]    DbgMCU_CR=0x00000007
+[16:47:11.271]  </debugvars>
+[16:47:11.271]  
+[16:47:11.272]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[16:47:11.272]    <block atomic="false" info="">
+[16:47:11.272]      Sequence("CheckID");
+[16:47:11.272]        <sequence name="CheckID" Pname="" disable="false" info="">
+[16:47:11.272]          <block atomic="false" info="">
+[16:47:11.272]            __var pidr1 = 0;
+[16:47:11.273]              // -> [pidr1 <= 0x00000000]
+[16:47:11.273]            __var pidr2 = 0;
+[16:47:11.273]              // -> [pidr2 <= 0x00000000]
+[16:47:11.273]            __var jep106id = 0;
+[16:47:11.273]              // -> [jep106id <= 0x00000000]
+[16:47:11.273]            __var ROMTableBase = 0;
+[16:47:11.274]              // -> [ROMTableBase <= 0x00000000]
+[16:47:11.274]            __ap = 0;      // AHB-AP
+[16:47:11.274]              // -> [__ap <= 0x00000000]
+[16:47:11.274]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[16:47:11.275]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[16:47:11.275]              // -> [ROMTableBase <= 0xE00FF000]
+[16:47:11.275]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[16:47:11.277]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[16:47:11.277]              // -> [pidr1 <= 0x00000004]
+[16:47:11.278]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[16:47:11.279]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[16:47:11.280]              // -> [pidr2 <= 0x0000000A]
+[16:47:11.280]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[16:47:11.280]              // -> [jep106id <= 0x00000020]
+[16:47:11.280]          </block>
+[16:47:11.280]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[16:47:11.280]            // if-block "jep106id != 0x20"
+[16:47:11.280]              // =>  FALSE
+[16:47:11.280]            // skip if-block "jep106id != 0x20"
+[16:47:11.281]          </control>
+[16:47:11.281]        </sequence>
+[16:47:11.281]    </block>
+[16:47:11.281]  </sequence>
+[16:47:11.281]  
+[16:47:11.305]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[16:47:11.305]  
+[16:47:11.305]  <debugvars>
+[16:47:11.305]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[16:47:11.305]    __connection=0x00020001   (Connection Type="Debug", Reset Type="Reset Error")
+[16:47:11.305]    __dp=0x00000000
+[16:47:11.306]    __ap=0x00000000
+[16:47:11.306]    __traceout=0x00000000   (Trace Disabled)
+[16:47:11.306]    __errorcontrol=0x00000000   (Skip Errors="False")
+[16:47:11.306]    DbgMCU_CR=0x00000007
+[16:47:11.306]  </debugvars>
+[16:47:11.306]  
+[16:47:11.307]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[16:47:11.307]    <block atomic="false" info="">
+[16:47:11.307]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[16:47:11.309]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[16:47:11.309]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[16:47:11.310]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[16:47:11.310]    </block>
+[16:47:11.311]  </sequence>
+[16:47:11.311]  
+[16:49:27.994]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[16:49:27.994]  
+[16:49:27.994]  <debugvars>
+[16:49:27.995]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[16:49:27.995]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[16:49:27.995]    __dp=0x00000000
+[16:49:27.995]    __ap=0x00000000
+[16:49:27.995]    __traceout=0x00000000   (Trace Disabled)
+[16:49:27.995]    __errorcontrol=0x00000000   (Skip Errors="False")
+[16:49:27.996]    DbgMCU_CR=0x00000007
+[16:49:27.996]  </debugvars>
+[16:49:27.996]  
+[16:49:27.996]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[16:49:27.996]    <block atomic="false" info="">
+[16:49:27.996]      Sequence("CheckID");
+[16:49:27.997]        <sequence name="CheckID" Pname="" disable="false" info="">
+[16:49:27.997]          <block atomic="false" info="">
+[16:49:27.997]            __var pidr1 = 0;
+[16:49:27.997]              // -> [pidr1 <= 0x00000000]
+[16:49:27.997]            __var pidr2 = 0;
+[16:49:27.998]              // -> [pidr2 <= 0x00000000]
+[16:49:27.998]            __var jep106id = 0;
+[16:49:27.998]              // -> [jep106id <= 0x00000000]
+[16:49:27.998]            __var ROMTableBase = 0;
+[16:49:27.998]              // -> [ROMTableBase <= 0x00000000]
+[16:49:27.998]            __ap = 0;      // AHB-AP
+[16:49:27.999]              // -> [__ap <= 0x00000000]
+[16:49:27.999]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[16:49:28.000]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[16:49:28.000]              // -> [ROMTableBase <= 0xE00FF000]
+[16:49:28.000]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[16:49:28.002]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[16:49:28.002]              // -> [pidr1 <= 0x00000004]
+[16:49:28.002]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[16:49:28.004]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[16:49:28.004]              // -> [pidr2 <= 0x0000000A]
+[16:49:28.004]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[16:49:28.004]              // -> [jep106id <= 0x00000020]
+[16:49:28.004]          </block>
+[16:49:28.005]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[16:49:28.005]            // if-block "jep106id != 0x20"
+[16:49:28.005]              // =>  FALSE
+[16:49:28.005]            // skip if-block "jep106id != 0x20"
+[16:49:28.005]          </control>
+[16:49:28.005]        </sequence>
+[16:49:28.005]    </block>
+[16:49:28.005]  </sequence>
+[16:49:28.005]  
+[16:49:28.028]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[16:49:28.028]  
+[16:49:28.029]  <debugvars>
+[16:49:28.029]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[16:49:28.029]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[16:49:28.029]    __dp=0x00000000
+[16:49:28.029]    __ap=0x00000000
+[16:49:28.030]    __traceout=0x00000000   (Trace Disabled)
+[16:49:28.030]    __errorcontrol=0x00000000   (Skip Errors="False")
+[16:49:28.030]    DbgMCU_CR=0x00000007
+[16:49:28.030]  </debugvars>
+[16:49:28.030]  
+[16:49:28.031]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[16:49:28.031]    <block atomic="false" info="">
+[16:49:28.031]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[16:49:28.033]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[16:49:28.033]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[16:49:28.034]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[16:49:28.035]    </block>
+[16:49:28.035]  </sequence>
+[16:49:28.035]  
+[16:50:08.827]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[16:50:08.827]  
+[16:50:08.827]  <debugvars>
+[16:50:08.827]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[16:50:08.828]    __connection=0x00020001   (Connection Type="Debug", Reset Type="Reset Error")
+[16:50:08.828]    __dp=0x00000000
+[16:50:08.828]    __ap=0x00000000
+[16:50:08.828]    __traceout=0x00000000   (Trace Disabled)
+[16:50:08.828]    __errorcontrol=0x00000000   (Skip Errors="False")
+[16:50:08.828]    DbgMCU_CR=0x00000007
+[16:50:08.829]  </debugvars>
+[16:50:08.829]  
+[16:50:08.829]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[16:50:08.829]    <block atomic="false" info="">
+[16:50:08.829]      Sequence("CheckID");
+[16:50:08.829]        <sequence name="CheckID" Pname="" disable="false" info="">
+[16:50:08.830]          <block atomic="false" info="">
+[16:50:08.830]            __var pidr1 = 0;
+[16:50:08.830]              // -> [pidr1 <= 0x00000000]
+[16:50:08.830]            __var pidr2 = 0;
+[16:50:08.830]              // -> [pidr2 <= 0x00000000]
+[16:50:08.830]            __var jep106id = 0;
+[16:50:08.831]              // -> [jep106id <= 0x00000000]
+[16:50:08.831]            __var ROMTableBase = 0;
+[16:50:08.831]              // -> [ROMTableBase <= 0x00000000]
+[16:50:08.831]            __ap = 0;      // AHB-AP
+[16:50:08.831]              // -> [__ap <= 0x00000000]
+[16:50:08.831]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[16:50:08.832]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[16:50:08.833]              // -> [ROMTableBase <= 0xE00FF000]
+[16:50:08.833]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[16:50:08.835]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[16:50:08.835]              // -> [pidr1 <= 0x00000004]
+[16:50:08.835]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[16:50:08.837]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[16:50:08.837]              // -> [pidr2 <= 0x0000000A]
+[16:50:08.837]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[16:50:08.837]              // -> [jep106id <= 0x00000020]
+[16:50:08.837]          </block>
+[16:50:08.837]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[16:50:08.838]            // if-block "jep106id != 0x20"
+[16:50:08.838]              // =>  FALSE
+[16:50:08.838]            // skip if-block "jep106id != 0x20"
+[16:50:08.838]          </control>
+[16:50:08.838]        </sequence>
+[16:50:08.838]    </block>
+[16:50:08.838]  </sequence>
+[16:50:08.839]  
+[16:50:08.862]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[16:50:08.862]  
+[16:50:08.862]  <debugvars>
+[16:50:08.862]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[16:50:08.863]    __connection=0x00020001   (Connection Type="Debug", Reset Type="Reset Error")
+[16:50:08.863]    __dp=0x00000000
+[16:50:08.863]    __ap=0x00000000
+[16:50:08.863]    __traceout=0x00000000   (Trace Disabled)
+[16:50:08.863]    __errorcontrol=0x00000000   (Skip Errors="False")
+[16:50:08.864]    DbgMCU_CR=0x00000007
+[16:50:08.864]  </debugvars>
+[16:50:08.864]  
+[16:50:08.864]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[16:50:08.864]    <block atomic="false" info="">
+[16:50:08.864]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[16:50:08.866]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[16:50:08.866]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[16:50:08.867]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[16:50:08.868]    </block>
+[16:50:08.868]  </sequence>
+[16:50:08.868]  
+[16:51:09.399]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[16:51:09.399]  
+[16:51:09.399]  <debugvars>
+[16:51:09.399]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[16:51:09.400]    __connection=0x00020001   (Connection Type="Debug", Reset Type="Reset Error")
+[16:51:09.400]    __dp=0x00000000
+[16:51:09.400]    __ap=0x00000000
+[16:51:09.400]    __traceout=0x00000000   (Trace Disabled)
+[16:51:09.400]    __errorcontrol=0x00000000   (Skip Errors="False")
+[16:51:09.401]    DbgMCU_CR=0x00000007
+[16:51:09.401]  </debugvars>
+[16:51:09.401]  
+[16:51:09.401]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[16:51:09.401]    <block atomic="false" info="">
+[16:51:09.401]      Sequence("CheckID");
+[16:51:09.402]        <sequence name="CheckID" Pname="" disable="false" info="">
+[16:51:09.402]          <block atomic="false" info="">
+[16:51:09.402]            __var pidr1 = 0;
+[16:51:09.402]              // -> [pidr1 <= 0x00000000]
+[16:51:09.402]            __var pidr2 = 0;
+[16:51:09.402]              // -> [pidr2 <= 0x00000000]
+[16:51:09.403]            __var jep106id = 0;
+[16:51:09.403]              // -> [jep106id <= 0x00000000]
+[16:51:09.403]            __var ROMTableBase = 0;
+[16:51:09.403]              // -> [ROMTableBase <= 0x00000000]
+[16:51:09.403]            __ap = 0;      // AHB-AP
+[16:51:09.403]              // -> [__ap <= 0x00000000]
+[16:51:09.403]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[16:51:09.405]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[16:51:09.405]              // -> [ROMTableBase <= 0xE00FF000]
+[16:51:09.405]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[16:51:09.407]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[16:51:09.407]              // -> [pidr1 <= 0x00000004]
+[16:51:09.407]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[16:51:09.408]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[16:51:09.409]              // -> [pidr2 <= 0x0000000A]
+[16:51:09.409]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[16:51:09.409]              // -> [jep106id <= 0x00000020]
+[16:51:09.409]          </block>
+[16:51:09.409]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[16:51:09.409]            // if-block "jep106id != 0x20"
+[16:51:09.410]              // =>  FALSE
+[16:51:09.410]            // skip if-block "jep106id != 0x20"
+[16:51:09.410]          </control>
+[16:51:09.410]        </sequence>
+[16:51:09.410]    </block>
+[16:51:09.410]  </sequence>
+[16:51:09.410]  
+[16:51:09.433]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[16:51:09.433]  
+[16:51:09.433]  <debugvars>
+[16:51:09.434]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[16:51:09.434]    __connection=0x00020001   (Connection Type="Debug", Reset Type="Reset Error")
+[16:51:09.434]    __dp=0x00000000
+[16:51:09.434]    __ap=0x00000000
+[16:51:09.435]    __traceout=0x00000000   (Trace Disabled)
+[16:51:09.435]    __errorcontrol=0x00000000   (Skip Errors="False")
+[16:51:09.435]    DbgMCU_CR=0x00000007
+[16:51:09.435]  </debugvars>
+[16:51:09.435]  
+[16:51:09.435]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[16:51:09.435]    <block atomic="false" info="">
+[16:51:09.436]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[16:51:09.437]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[16:51:09.437]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[16:51:09.439]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[16:51:09.439]    </block>
+[16:51:09.439]  </sequence>
+[16:51:09.439]  
+[17:36:19.139]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[17:36:19.139]  
+[17:36:19.140]  <debugvars>
+[17:36:19.140]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[17:36:19.140]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[17:36:19.140]    __dp=0x00000000
+[17:36:19.140]    __ap=0x00000000
+[17:36:19.141]    __traceout=0x00000000   (Trace Disabled)
+[17:36:19.141]    __errorcontrol=0x00000000   (Skip Errors="False")
+[17:36:19.141]    DbgMCU_CR=0x00000007
+[17:36:19.141]  </debugvars>
+[17:36:19.141]  
+[17:36:19.142]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[17:36:19.142]    <block atomic="false" info="">
+[17:36:19.142]      Sequence("CheckID");
+[17:36:19.142]        <sequence name="CheckID" Pname="" disable="false" info="">
+[17:36:19.142]          <block atomic="false" info="">
+[17:36:19.142]            __var pidr1 = 0;
+[17:36:19.143]              // -> [pidr1 <= 0x00000000]
+[17:36:19.143]            __var pidr2 = 0;
+[17:36:19.143]              // -> [pidr2 <= 0x00000000]
+[17:36:19.143]            __var jep106id = 0;
+[17:36:19.143]              // -> [jep106id <= 0x00000000]
+[17:36:19.144]            __var ROMTableBase = 0;
+[17:36:19.144]              // -> [ROMTableBase <= 0x00000000]
+[17:36:19.144]            __ap = 0;      // AHB-AP
+[17:36:19.144]              // -> [__ap <= 0x00000000]
+[17:36:19.144]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[17:36:19.145]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[17:36:19.145]              // -> [ROMTableBase <= 0xE00FF000]
+[17:36:19.146]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[17:36:19.147]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[17:36:19.148]              // -> [pidr1 <= 0x00000004]
+[17:36:19.148]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[17:36:19.149]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[17:36:19.149]              // -> [pidr2 <= 0x0000000A]
+[17:36:19.150]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[17:36:19.150]              // -> [jep106id <= 0x00000020]
+[17:36:19.150]          </block>
+[17:36:19.150]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[17:36:19.150]            // if-block "jep106id != 0x20"
+[17:36:19.150]              // =>  FALSE
+[17:36:19.151]            // skip if-block "jep106id != 0x20"
+[17:36:19.151]          </control>
+[17:36:19.151]        </sequence>
+[17:36:19.151]    </block>
+[17:36:19.151]  </sequence>
+[17:36:19.151]  
+[17:36:19.174]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[17:36:19.174]  
+[17:36:19.174]  <debugvars>
+[17:36:19.174]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[17:36:19.174]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[17:36:19.175]    __dp=0x00000000
+[17:36:19.175]    __ap=0x00000000
+[17:36:19.175]    __traceout=0x00000000   (Trace Disabled)
+[17:36:19.175]    __errorcontrol=0x00000000   (Skip Errors="False")
+[17:36:19.175]    DbgMCU_CR=0x00000007
+[17:36:19.176]  </debugvars>
+[17:36:19.176]  
+[17:36:19.176]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[17:36:19.176]    <block atomic="false" info="">
+[17:36:19.176]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[17:36:19.178]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[17:36:19.178]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[17:36:19.179]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[17:36:19.180]    </block>
+[17:36:19.180]  </sequence>
+[17:36:19.180]  
+[18:35:50.829]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[18:35:50.829]  
+[18:35:50.830]  <debugvars>
+[18:35:50.830]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[18:35:50.830]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[18:35:50.830]    __dp=0x00000000
+[18:35:50.830]    __ap=0x00000000
+[18:35:50.831]    __traceout=0x00000000   (Trace Disabled)
+[18:35:50.831]    __errorcontrol=0x00000000   (Skip Errors="False")
+[18:35:50.831]    DbgMCU_CR=0x00000007
+[18:35:50.831]  </debugvars>
+[18:35:50.831]  
+[18:35:50.831]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[18:35:50.832]    <block atomic="false" info="">
+[18:35:50.832]      Sequence("CheckID");
+[18:35:50.832]        <sequence name="CheckID" Pname="" disable="false" info="">
+[18:35:50.832]          <block atomic="false" info="">
+[18:35:50.832]            __var pidr1 = 0;
+[18:35:50.832]              // -> [pidr1 <= 0x00000000]
+[18:35:50.833]            __var pidr2 = 0;
+[18:35:50.833]              // -> [pidr2 <= 0x00000000]
+[18:35:50.833]            __var jep106id = 0;
+[18:35:50.833]              // -> [jep106id <= 0x00000000]
+[18:35:50.833]            __var ROMTableBase = 0;
+[18:35:50.833]              // -> [ROMTableBase <= 0x00000000]
+[18:35:50.834]            __ap = 0;      // AHB-AP
+[18:35:50.834]              // -> [__ap <= 0x00000000]
+[18:35:50.834]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[18:35:50.834]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[18:35:50.834]              // -> [ROMTableBase <= 0xE00FF000]
+[18:35:50.835]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[18:35:50.836]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[18:35:50.837]              // -> [pidr1 <= 0x00000004]
+[18:35:50.837]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[18:35:50.838]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[18:35:50.838]              // -> [pidr2 <= 0x0000000A]
+[18:35:50.838]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[18:35:50.839]              // -> [jep106id <= 0x00000020]
+[18:35:50.839]          </block>
+[18:35:50.839]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[18:35:50.839]            // if-block "jep106id != 0x20"
+[18:35:50.839]              // =>  FALSE
+[18:35:50.839]            // skip if-block "jep106id != 0x20"
+[18:35:50.840]          </control>
+[18:35:50.840]        </sequence>
+[18:35:50.840]    </block>
+[18:35:50.840]  </sequence>
+[18:35:50.840]  
+[18:35:50.863]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[18:35:50.863]  
+[18:35:50.864]  <debugvars>
+[18:35:50.864]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[18:35:50.864]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[18:35:50.864]    __dp=0x00000000
+[18:35:50.864]    __ap=0x00000000
+[18:35:50.865]    __traceout=0x00000000   (Trace Disabled)
+[18:35:50.865]    __errorcontrol=0x00000000   (Skip Errors="False")
+[18:35:50.865]    DbgMCU_CR=0x00000007
+[18:35:50.865]  </debugvars>
+[18:35:50.865]  
+[18:35:50.865]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[18:35:50.866]    <block atomic="false" info="">
+[18:35:50.866]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[18:35:50.867]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[18:35:50.867]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[18:35:50.869]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[18:35:50.869]    </block>
+[18:35:50.869]  </sequence>
+[18:35:50.869]  
+[18:41:20.047]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[18:41:20.047]  
+[18:41:20.048]  <debugvars>
+[18:41:20.048]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[18:41:20.048]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[18:41:20.048]    __dp=0x00000000
+[18:41:20.048]    __ap=0x00000000
+[18:41:20.048]    __traceout=0x00000000   (Trace Disabled)
+[18:41:20.049]    __errorcontrol=0x00000000   (Skip Errors="False")
+[18:41:20.049]    DbgMCU_CR=0x00000007
+[18:41:20.049]  </debugvars>
+[18:41:20.049]  
+[18:41:20.049]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[18:41:20.049]    <block atomic="false" info="">
+[18:41:20.050]      Sequence("CheckID");
+[18:41:20.050]        <sequence name="CheckID" Pname="" disable="false" info="">
+[18:41:20.050]          <block atomic="false" info="">
+[18:41:20.050]            __var pidr1 = 0;
+[18:41:20.050]              // -> [pidr1 <= 0x00000000]
+[18:41:20.050]            __var pidr2 = 0;
+[18:41:20.051]              // -> [pidr2 <= 0x00000000]
+[18:41:20.051]            __var jep106id = 0;
+[18:41:20.051]              // -> [jep106id <= 0x00000000]
+[18:41:20.051]            __var ROMTableBase = 0;
+[18:41:20.051]              // -> [ROMTableBase <= 0x00000000]
+[18:41:20.051]            __ap = 0;      // AHB-AP
+[18:41:20.051]              // -> [__ap <= 0x00000000]
+[18:41:20.052]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[18:41:20.053]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[18:41:20.053]              // -> [ROMTableBase <= 0xE00FF000]
+[18:41:20.053]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[18:41:20.055]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[18:41:20.055]              // -> [pidr1 <= 0x00000004]
+[18:41:20.055]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[18:41:20.057]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[18:41:20.058]              // -> [pidr2 <= 0x0000000A]
+[18:41:20.058]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[18:41:20.058]              // -> [jep106id <= 0x00000020]
+[18:41:20.058]          </block>
+[18:41:20.058]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[18:41:20.058]            // if-block "jep106id != 0x20"
+[18:41:20.059]              // =>  FALSE
+[18:41:20.059]            // skip if-block "jep106id != 0x20"
+[18:41:20.059]          </control>
+[18:41:20.059]        </sequence>
+[18:41:20.059]    </block>
+[18:41:20.059]  </sequence>
+[18:41:20.059]  
+[18:41:20.083]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[18:41:20.083]  
+[18:41:20.083]  <debugvars>
+[18:41:20.083]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[18:41:20.083]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[18:41:20.084]    __dp=0x00000000
+[18:41:20.084]    __ap=0x00000000
+[18:41:20.084]    __traceout=0x00000000   (Trace Disabled)
+[18:41:20.084]    __errorcontrol=0x00000000   (Skip Errors="False")
+[18:41:20.084]    DbgMCU_CR=0x00000007
+[18:41:20.084]  </debugvars>
+[18:41:20.085]  
+[18:41:20.085]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[18:41:20.085]    <block atomic="false" info="">
+[18:41:20.085]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[18:41:20.086]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[18:41:20.087]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[18:41:20.088]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[18:41:20.088]    </block>
+[18:41:20.089]  </sequence>
+[18:41:20.089]  
+[18:44:07.553]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[18:44:07.553]  
+[18:44:07.553]  <debugvars>
+[18:44:07.553]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[18:44:07.554]    __connection=0x00020001   (Connection Type="Debug", Reset Type="Reset Error")
+[18:44:07.554]    __dp=0x00000000
+[18:44:07.554]    __ap=0x00000000
+[18:44:07.554]    __traceout=0x00000000   (Trace Disabled)
+[18:44:07.554]    __errorcontrol=0x00000000   (Skip Errors="False")
+[18:44:07.555]    DbgMCU_CR=0x00000007
+[18:44:07.555]  </debugvars>
+[18:44:07.555]  
+[18:44:07.555]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[18:44:07.555]    <block atomic="false" info="">
+[18:44:07.555]      Sequence("CheckID");
+[18:44:07.556]        <sequence name="CheckID" Pname="" disable="false" info="">
+[18:44:07.556]          <block atomic="false" info="">
+[18:44:07.556]            __var pidr1 = 0;
+[18:44:07.556]              // -> [pidr1 <= 0x00000000]
+[18:44:07.556]            __var pidr2 = 0;
+[18:44:07.557]              // -> [pidr2 <= 0x00000000]
+[18:44:07.557]            __var jep106id = 0;
+[18:44:07.557]              // -> [jep106id <= 0x00000000]
+[18:44:07.557]            __var ROMTableBase = 0;
+[18:44:07.557]              // -> [ROMTableBase <= 0x00000000]
+[18:44:07.557]            __ap = 0;      // AHB-AP
+[18:44:07.557]              // -> [__ap <= 0x00000000]
+[18:44:07.558]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[18:44:07.559]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[18:44:07.559]              // -> [ROMTableBase <= 0xE00FF000]
+[18:44:07.559]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[18:44:07.561]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[18:44:07.561]              // -> [pidr1 <= 0x00000004]
+[18:44:07.561]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[18:44:07.563]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[18:44:07.563]              // -> [pidr2 <= 0x0000000A]
+[18:44:07.563]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[18:44:07.563]              // -> [jep106id <= 0x00000020]
+[18:44:07.563]          </block>
+[18:44:07.563]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[18:44:07.563]            // if-block "jep106id != 0x20"
+[18:44:07.564]              // =>  FALSE
+[18:44:07.564]            // skip if-block "jep106id != 0x20"
+[18:44:07.564]          </control>
+[18:44:07.564]        </sequence>
+[18:44:07.564]    </block>
+[18:44:07.565]  </sequence>
+[18:44:07.565]  
+[18:44:07.588]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[18:44:07.588]  
+[18:44:07.588]  <debugvars>
+[18:44:07.588]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[18:44:07.589]    __connection=0x00020001   (Connection Type="Debug", Reset Type="Reset Error")
+[18:44:07.589]    __dp=0x00000000
+[18:44:07.589]    __ap=0x00000000
+[18:44:07.589]    __traceout=0x00000000   (Trace Disabled)
+[18:44:07.589]    __errorcontrol=0x00000000   (Skip Errors="False")
+[18:44:07.590]    DbgMCU_CR=0x00000007
+[18:44:07.590]  </debugvars>
+[18:44:07.590]  
+[18:44:07.590]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[18:44:07.590]    <block atomic="false" info="">
+[18:44:07.590]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[18:44:07.592]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[18:44:07.592]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[18:44:07.593]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[18:44:07.594]    </block>
+[18:44:07.594]  </sequence>
+[18:44:07.594]  
+[18:52:31.005]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[18:52:31.005]  
+[18:52:31.006]  <debugvars>
+[18:52:31.006]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[18:52:31.006]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[18:52:31.006]    __dp=0x00000000
+[18:52:31.006]    __ap=0x00000000
+[18:52:31.007]    __traceout=0x00000000   (Trace Disabled)
+[18:52:31.007]    __errorcontrol=0x00000000   (Skip Errors="False")
+[18:52:31.007]    DbgMCU_CR=0x00000007
+[18:52:31.008]  </debugvars>
+[18:52:31.008]  
+[18:52:31.008]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[18:52:31.008]    <block atomic="false" info="">
+[18:52:31.008]      Sequence("CheckID");
+[18:52:31.008]        <sequence name="CheckID" Pname="" disable="false" info="">
+[18:52:31.008]          <block atomic="false" info="">
+[18:52:31.009]            __var pidr1 = 0;
+[18:52:31.009]              // -> [pidr1 <= 0x00000000]
+[18:52:31.009]            __var pidr2 = 0;
+[18:52:31.009]              // -> [pidr2 <= 0x00000000]
+[18:52:31.009]            __var jep106id = 0;
+[18:52:31.009]              // -> [jep106id <= 0x00000000]
+[18:52:31.010]            __var ROMTableBase = 0;
+[18:52:31.010]              // -> [ROMTableBase <= 0x00000000]
+[18:52:31.010]            __ap = 0;      // AHB-AP
+[18:52:31.010]              // -> [__ap <= 0x00000000]
+[18:52:31.010]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[18:52:31.011]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[18:52:31.011]              // -> [ROMTableBase <= 0xE00FF000]
+[18:52:31.012]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[18:52:31.013]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[18:52:31.013]              // -> [pidr1 <= 0x00000004]
+[18:52:31.014]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[18:52:31.015]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[18:52:31.015]              // -> [pidr2 <= 0x0000000A]
+[18:52:31.015]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[18:52:31.015]              // -> [jep106id <= 0x00000020]
+[18:52:31.016]          </block>
+[18:52:31.016]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[18:52:31.016]            // if-block "jep106id != 0x20"
+[18:52:31.017]              // =>  FALSE
+[18:52:31.017]            // skip if-block "jep106id != 0x20"
+[18:52:31.017]          </control>
+[18:52:31.017]        </sequence>
+[18:52:31.017]    </block>
+[18:52:31.017]  </sequence>
+[18:52:31.018]  
+[18:52:31.040]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[18:52:31.040]  
+[18:52:31.040]  <debugvars>
+[18:52:31.040]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[18:52:31.041]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[18:52:31.041]    __dp=0x00000000
+[18:52:31.041]    __ap=0x00000000
+[18:52:31.041]    __traceout=0x00000000   (Trace Disabled)
+[18:52:31.041]    __errorcontrol=0x00000000   (Skip Errors="False")
+[18:52:31.041]    DbgMCU_CR=0x00000007
+[18:52:31.042]  </debugvars>
+[18:52:31.042]  
+[18:52:31.042]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[18:52:31.042]    <block atomic="false" info="">
+[18:52:31.042]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[18:52:31.044]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[18:52:31.044]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[18:52:31.045]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[18:52:31.045]    </block>
+[18:52:31.046]  </sequence>
+[18:52:31.046]  
+[18:55:43.405]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[18:55:43.405]  
+[18:55:43.406]  <debugvars>
+[18:55:43.406]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[18:55:43.406]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[18:55:43.407]    __dp=0x00000000
+[18:55:43.407]    __ap=0x00000000
+[18:55:43.407]    __traceout=0x00000000   (Trace Disabled)
+[18:55:43.407]    __errorcontrol=0x00000000   (Skip Errors="False")
+[18:55:43.407]    DbgMCU_CR=0x00000007
+[18:55:43.408]  </debugvars>
+[18:55:43.408]  
+[18:55:43.409]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[18:55:43.409]    <block atomic="false" info="">
+[18:55:43.409]      Sequence("CheckID");
+[18:55:43.409]        <sequence name="CheckID" Pname="" disable="false" info="">
+[18:55:43.409]          <block atomic="false" info="">
+[18:55:43.409]            __var pidr1 = 0;
+[18:55:43.409]              // -> [pidr1 <= 0x00000000]
+[18:55:43.409]            __var pidr2 = 0;
+[18:55:43.410]              // -> [pidr2 <= 0x00000000]
+[18:55:43.410]            __var jep106id = 0;
+[18:55:43.410]              // -> [jep106id <= 0x00000000]
+[18:55:43.410]            __var ROMTableBase = 0;
+[18:55:43.410]              // -> [ROMTableBase <= 0x00000000]
+[18:55:43.411]            __ap = 0;      // AHB-AP
+[18:55:43.411]              // -> [__ap <= 0x00000000]
+[18:55:43.411]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[18:55:43.412]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[18:55:43.412]              // -> [ROMTableBase <= 0xE00FF000]
+[18:55:43.412]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[18:55:43.414]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[18:55:43.414]              // -> [pidr1 <= 0x00000004]
+[18:55:43.415]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[18:55:43.416]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[18:55:43.416]              // -> [pidr2 <= 0x0000000A]
+[18:55:43.417]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[18:55:43.417]              // -> [jep106id <= 0x00000020]
+[18:55:43.417]          </block>
+[18:55:43.417]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[18:55:43.417]            // if-block "jep106id != 0x20"
+[18:55:43.418]              // =>  FALSE
+[18:55:43.418]            // skip if-block "jep106id != 0x20"
+[18:55:43.418]          </control>
+[18:55:43.418]        </sequence>
+[18:55:43.418]    </block>
+[18:55:43.419]  </sequence>
+[18:55:43.419]  
+[18:55:43.443]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[18:55:43.443]  
+[18:55:43.443]  <debugvars>
+[18:55:43.443]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[18:55:43.443]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[18:55:43.444]    __dp=0x00000000
+[18:55:43.444]    __ap=0x00000000
+[18:55:43.444]    __traceout=0x00000000   (Trace Disabled)
+[18:55:43.444]    __errorcontrol=0x00000000   (Skip Errors="False")
+[18:55:43.444]    DbgMCU_CR=0x00000007
+[18:55:43.445]  </debugvars>
+[18:55:43.445]  
+[18:55:43.445]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[18:55:43.445]    <block atomic="false" info="">
+[18:55:43.445]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[18:55:43.447]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[18:55:43.447]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[18:55:43.448]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[18:55:43.449]    </block>
+[18:55:43.449]  </sequence>
+[18:55:43.449]  
+[18:58:45.483]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[18:58:45.483]  
+[18:58:45.483]  <debugvars>
+[18:58:45.484]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[18:58:45.484]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[18:58:45.484]    __dp=0x00000000
+[18:58:45.484]    __ap=0x00000000
+[18:58:45.484]    __traceout=0x00000000   (Trace Disabled)
+[18:58:45.484]    __errorcontrol=0x00000000   (Skip Errors="False")
+[18:58:45.485]    DbgMCU_CR=0x00000007
+[18:58:45.485]  </debugvars>
+[18:58:45.485]  
+[18:58:45.485]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[18:58:45.485]    <block atomic="false" info="">
+[18:58:45.485]      Sequence("CheckID");
+[18:58:45.485]        <sequence name="CheckID" Pname="" disable="false" info="">
+[18:58:45.486]          <block atomic="false" info="">
+[18:58:45.486]            __var pidr1 = 0;
+[18:58:45.486]              // -> [pidr1 <= 0x00000000]
+[18:58:45.486]            __var pidr2 = 0;
+[18:58:45.486]              // -> [pidr2 <= 0x00000000]
+[18:58:45.486]            __var jep106id = 0;
+[18:58:45.487]              // -> [jep106id <= 0x00000000]
+[18:58:45.487]            __var ROMTableBase = 0;
+[18:58:45.487]              // -> [ROMTableBase <= 0x00000000]
+[18:58:45.487]            __ap = 0;      // AHB-AP
+[18:58:45.487]              // -> [__ap <= 0x00000000]
+[18:58:45.487]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[18:58:45.488]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[18:58:45.488]              // -> [ROMTableBase <= 0xE00FF000]
+[18:58:45.489]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[18:58:45.490]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[18:58:45.491]              // -> [pidr1 <= 0x00000004]
+[18:58:45.491]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[18:58:45.492]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[18:58:45.493]              // -> [pidr2 <= 0x0000000A]
+[18:58:45.493]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[18:58:45.493]              // -> [jep106id <= 0x00000020]
+[18:58:45.493]          </block>
+[18:58:45.493]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[18:58:45.493]            // if-block "jep106id != 0x20"
+[18:58:45.494]              // =>  FALSE
+[18:58:45.494]            // skip if-block "jep106id != 0x20"
+[18:58:45.494]          </control>
+[18:58:45.494]        </sequence>
+[18:58:45.494]    </block>
+[18:58:45.494]  </sequence>
+[18:58:45.494]  
+[18:58:45.518]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[18:58:45.518]  
+[18:58:45.518]  <debugvars>
+[18:58:45.519]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[18:58:45.519]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[18:58:45.519]    __dp=0x00000000
+[18:58:45.519]    __ap=0x00000000
+[18:58:45.519]    __traceout=0x00000000   (Trace Disabled)
+[18:58:45.520]    __errorcontrol=0x00000000   (Skip Errors="False")
+[18:58:45.520]    DbgMCU_CR=0x00000007
+[18:58:45.520]  </debugvars>
+[18:58:45.520]  
+[18:58:45.520]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[18:58:45.520]    <block atomic="false" info="">
+[18:58:45.521]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[18:58:45.522]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[18:58:45.522]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[18:58:45.523]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[18:58:45.524]    </block>
+[18:58:45.524]  </sequence>
+[18:58:45.524]  
+[19:01:14.923]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[19:01:14.923]  
+[19:01:14.924]  <debugvars>
+[19:01:14.924]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[19:01:14.924]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[19:01:14.925]    __dp=0x00000000
+[19:01:14.925]    __ap=0x00000000
+[19:01:14.925]    __traceout=0x00000000   (Trace Disabled)
+[19:01:14.925]    __errorcontrol=0x00000000   (Skip Errors="False")
+[19:01:14.925]    DbgMCU_CR=0x00000007
+[19:01:14.925]  </debugvars>
+[19:01:14.926]  
+[19:01:14.926]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[19:01:14.926]    <block atomic="false" info="">
+[19:01:14.926]      Sequence("CheckID");
+[19:01:14.926]        <sequence name="CheckID" Pname="" disable="false" info="">
+[19:01:14.926]          <block atomic="false" info="">
+[19:01:14.927]            __var pidr1 = 0;
+[19:01:14.927]              // -> [pidr1 <= 0x00000000]
+[19:01:14.927]            __var pidr2 = 0;
+[19:01:14.927]              // -> [pidr2 <= 0x00000000]
+[19:01:14.927]            __var jep106id = 0;
+[19:01:14.927]              // -> [jep106id <= 0x00000000]
+[19:01:14.928]            __var ROMTableBase = 0;
+[19:01:14.928]              // -> [ROMTableBase <= 0x00000000]
+[19:01:14.928]            __ap = 0;      // AHB-AP
+[19:01:14.928]              // -> [__ap <= 0x00000000]
+[19:01:14.928]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[19:01:14.929]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[19:01:14.929]              // -> [ROMTableBase <= 0xE00FF000]
+[19:01:14.930]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[19:01:14.931]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[19:01:14.932]              // -> [pidr1 <= 0x00000004]
+[19:01:14.932]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[19:01:14.933]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[19:01:14.933]              // -> [pidr2 <= 0x0000000A]
+[19:01:14.933]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[19:01:14.934]              // -> [jep106id <= 0x00000020]
+[19:01:14.934]          </block>
+[19:01:14.934]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[19:01:14.934]            // if-block "jep106id != 0x20"
+[19:01:14.934]              // =>  FALSE
+[19:01:14.935]            // skip if-block "jep106id != 0x20"
+[19:01:14.935]          </control>
+[19:01:14.935]        </sequence>
+[19:01:14.935]    </block>
+[19:01:14.935]  </sequence>
+[19:01:14.936]  
+[19:01:14.960]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[19:01:14.960]  
+[19:01:14.960]  <debugvars>
+[19:01:14.960]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[19:01:14.960]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[19:01:14.960]    __dp=0x00000000
+[19:01:14.961]    __ap=0x00000000
+[19:01:14.961]    __traceout=0x00000000   (Trace Disabled)
+[19:01:14.961]    __errorcontrol=0x00000000   (Skip Errors="False")
+[19:01:14.961]    DbgMCU_CR=0x00000007
+[19:01:14.961]  </debugvars>
+[19:01:14.961]  
+[19:01:14.962]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[19:01:14.962]    <block atomic="false" info="">
+[19:01:14.962]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[19:01:14.963]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[19:01:14.964]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[19:01:14.965]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[19:01:14.965]    </block>
+[19:01:14.965]  </sequence>
+[19:01:14.966]  
+[19:15:04.696]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[19:15:04.696]  
+[19:15:04.697]  <debugvars>
+[19:15:04.697]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[19:15:04.697]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[19:15:04.697]    __dp=0x00000000
+[19:15:04.698]    __ap=0x00000000
+[19:15:04.698]    __traceout=0x00000000   (Trace Disabled)
+[19:15:04.699]    __errorcontrol=0x00000000   (Skip Errors="False")
+[19:15:04.699]    DbgMCU_CR=0x00000007
+[19:15:04.699]  </debugvars>
+[19:15:04.699]  
+[19:15:04.699]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[19:15:04.699]    <block atomic="false" info="">
+[19:15:04.700]      Sequence("CheckID");
+[19:15:04.700]        <sequence name="CheckID" Pname="" disable="false" info="">
+[19:15:04.700]          <block atomic="false" info="">
+[19:15:04.700]            __var pidr1 = 0;
+[19:15:04.700]              // -> [pidr1 <= 0x00000000]
+[19:15:04.700]            __var pidr2 = 0;
+[19:15:04.700]              // -> [pidr2 <= 0x00000000]
+[19:15:04.701]            __var jep106id = 0;
+[19:15:04.701]              // -> [jep106id <= 0x00000000]
+[19:15:04.701]            __var ROMTableBase = 0;
+[19:15:04.701]              // -> [ROMTableBase <= 0x00000000]
+[19:15:04.701]            __ap = 0;      // AHB-AP
+[19:15:04.702]              // -> [__ap <= 0x00000000]
+[19:15:04.702]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[19:15:04.703]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[19:15:04.703]              // -> [ROMTableBase <= 0xE00FF000]
+[19:15:04.703]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[19:15:04.705]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[19:15:04.705]              // -> [pidr1 <= 0x00000004]
+[19:15:04.705]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[19:15:04.707]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[19:15:04.707]              // -> [pidr2 <= 0x0000000A]
+[19:15:04.707]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[19:15:04.707]              // -> [jep106id <= 0x00000020]
+[19:15:04.707]          </block>
+[19:15:04.707]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[19:15:04.708]            // if-block "jep106id != 0x20"
+[19:15:04.708]              // =>  FALSE
+[19:15:04.708]            // skip if-block "jep106id != 0x20"
+[19:15:04.708]          </control>
+[19:15:04.708]        </sequence>
+[19:15:04.709]    </block>
+[19:15:04.709]  </sequence>
+[19:15:04.709]  
+[19:15:04.732]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[19:15:04.732]  
+[19:15:04.733]  <debugvars>
+[19:15:04.733]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[19:15:04.733]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[19:15:04.733]    __dp=0x00000000
+[19:15:04.733]    __ap=0x00000000
+[19:15:04.734]    __traceout=0x00000000   (Trace Disabled)
+[19:15:04.734]    __errorcontrol=0x00000000   (Skip Errors="False")
+[19:15:04.734]    DbgMCU_CR=0x00000007
+[19:15:04.734]  </debugvars>
+[19:15:04.734]  
+[19:15:04.734]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[19:15:04.735]    <block atomic="false" info="">
+[19:15:04.735]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[19:15:04.736]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[19:15:04.737]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[19:15:04.739]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[19:15:04.740]    </block>
+[19:15:04.740]  </sequence>
+[19:15:04.741]  
+[19:16:15.858]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[19:16:15.858]  
+[19:16:15.858]  <debugvars>
+[19:16:15.859]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[19:16:15.859]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[19:16:15.859]    __dp=0x00000000
+[19:16:15.859]    __ap=0x00000000
+[19:16:15.859]    __traceout=0x00000000   (Trace Disabled)
+[19:16:15.860]    __errorcontrol=0x00000000   (Skip Errors="False")
+[19:16:15.860]    DbgMCU_CR=0x00000007
+[19:16:15.860]  </debugvars>
+[19:16:15.860]  
+[19:16:15.860]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[19:16:15.860]    <block atomic="false" info="">
+[19:16:15.861]      Sequence("CheckID");
+[19:16:15.861]        <sequence name="CheckID" Pname="" disable="false" info="">
+[19:16:15.861]          <block atomic="false" info="">
+[19:16:15.861]            __var pidr1 = 0;
+[19:16:15.861]              // -> [pidr1 <= 0x00000000]
+[19:16:15.861]            __var pidr2 = 0;
+[19:16:15.861]              // -> [pidr2 <= 0x00000000]
+[19:16:15.862]            __var jep106id = 0;
+[19:16:15.862]              // -> [jep106id <= 0x00000000]
+[19:16:15.862]            __var ROMTableBase = 0;
+[19:16:15.862]              // -> [ROMTableBase <= 0x00000000]
+[19:16:15.862]            __ap = 0;      // AHB-AP
+[19:16:15.862]              // -> [__ap <= 0x00000000]
+[19:16:15.863]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[19:16:15.864]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[19:16:15.864]              // -> [ROMTableBase <= 0xE00FF000]
+[19:16:15.864]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[19:16:15.866]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[19:16:15.866]              // -> [pidr1 <= 0x00000004]
+[19:16:15.866]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[19:16:15.867]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[19:16:15.867]              // -> [pidr2 <= 0x0000000A]
+[19:16:15.868]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[19:16:15.868]              // -> [jep106id <= 0x00000020]
+[19:16:15.868]          </block>
+[19:16:15.868]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[19:16:15.868]            // if-block "jep106id != 0x20"
+[19:16:15.868]              // =>  FALSE
+[19:16:15.869]            // skip if-block "jep106id != 0x20"
+[19:16:15.869]          </control>
+[19:16:15.869]        </sequence>
+[19:16:15.869]    </block>
+[19:16:15.869]  </sequence>
+[19:16:15.869]  
+[19:16:15.892]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[19:16:15.892]  
+[19:16:15.893]  <debugvars>
+[19:16:15.893]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[19:16:15.893]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[19:16:15.893]    __dp=0x00000000
+[19:16:15.893]    __ap=0x00000000
+[19:16:15.893]    __traceout=0x00000000   (Trace Disabled)
+[19:16:15.893]    __errorcontrol=0x00000000   (Skip Errors="False")
+[19:16:15.893]    DbgMCU_CR=0x00000007
+[19:16:15.894]  </debugvars>
+[19:16:15.894]  
+[19:16:15.894]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[19:16:15.894]    <block atomic="false" info="">
+[19:16:15.894]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[19:16:15.896]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[19:16:15.896]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[19:16:15.898]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[19:16:15.898]    </block>
+[19:16:15.898]  </sequence>
+[19:16:15.898]  
+[19:18:08.093]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[19:18:08.093]  
+[19:18:08.094]  <debugvars>
+[19:18:08.094]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[19:18:08.095]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[19:18:08.095]    __dp=0x00000000
+[19:18:08.095]    __ap=0x00000000
+[19:18:08.095]    __traceout=0x00000000   (Trace Disabled)
+[19:18:08.095]    __errorcontrol=0x00000000   (Skip Errors="False")
+[19:18:08.096]    DbgMCU_CR=0x00000007
+[19:18:08.096]  </debugvars>
+[19:18:08.096]  
+[19:18:08.096]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[19:18:08.097]    <block atomic="false" info="">
+[19:18:08.097]      Sequence("CheckID");
+[19:18:08.097]        <sequence name="CheckID" Pname="" disable="false" info="">
+[19:18:08.098]          <block atomic="false" info="">
+[19:18:08.098]            __var pidr1 = 0;
+[19:18:08.098]              // -> [pidr1 <= 0x00000000]
+[19:18:08.098]            __var pidr2 = 0;
+[19:18:08.098]              // -> [pidr2 <= 0x00000000]
+[19:18:08.098]            __var jep106id = 0;
+[19:18:08.099]              // -> [jep106id <= 0x00000000]
+[19:18:08.099]            __var ROMTableBase = 0;
+[19:18:08.099]              // -> [ROMTableBase <= 0x00000000]
+[19:18:08.100]            __ap = 0;      // AHB-AP
+[19:18:08.100]              // -> [__ap <= 0x00000000]
+[19:18:08.100]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[19:18:08.100]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[19:18:08.101]              // -> [ROMTableBase <= 0xE00FF000]
+[19:18:08.101]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[19:18:08.102]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[19:18:08.103]              // -> [pidr1 <= 0x00000004]
+[19:18:08.103]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[19:18:08.104]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[19:18:08.105]              // -> [pidr2 <= 0x0000000A]
+[19:18:08.105]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[19:18:08.105]              // -> [jep106id <= 0x00000020]
+[19:18:08.106]          </block>
+[19:18:08.106]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[19:18:08.106]            // if-block "jep106id != 0x20"
+[19:18:08.106]              // =>  FALSE
+[19:18:08.106]            // skip if-block "jep106id != 0x20"
+[19:18:08.106]          </control>
+[19:18:08.107]        </sequence>
+[19:18:08.107]    </block>
+[19:18:08.107]  </sequence>
+[19:18:08.107]  
+[19:18:08.130]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[19:18:08.130]  
+[19:18:08.131]  <debugvars>
+[19:18:08.131]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[19:18:08.131]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[19:18:08.131]    __dp=0x00000000
+[19:18:08.131]    __ap=0x00000000
+[19:18:08.132]    __traceout=0x00000000   (Trace Disabled)
+[19:18:08.132]    __errorcontrol=0x00000000   (Skip Errors="False")
+[19:18:08.132]    DbgMCU_CR=0x00000007
+[19:18:08.132]  </debugvars>
+[19:18:08.132]  
+[19:18:08.132]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[19:18:08.133]    <block atomic="false" info="">
+[19:18:08.133]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[19:18:08.134]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[19:18:08.134]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[19:18:08.136]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[19:18:08.136]    </block>
+[19:18:08.136]  </sequence>
+[19:18:08.136]  
+[19:19:09.443]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[19:19:09.443]  
+[19:19:09.444]  <debugvars>
+[19:19:09.444]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[19:19:09.444]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[19:19:09.444]    __dp=0x00000000
+[19:19:09.445]    __ap=0x00000000
+[19:19:09.445]    __traceout=0x00000000   (Trace Disabled)
+[19:19:09.445]    __errorcontrol=0x00000000   (Skip Errors="False")
+[19:19:09.445]    DbgMCU_CR=0x00000007
+[19:19:09.445]  </debugvars>
+[19:19:09.445]  
+[19:19:09.445]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[19:19:09.446]    <block atomic="false" info="">
+[19:19:09.446]      Sequence("CheckID");
+[19:19:09.446]        <sequence name="CheckID" Pname="" disable="false" info="">
+[19:19:09.446]          <block atomic="false" info="">
+[19:19:09.446]            __var pidr1 = 0;
+[19:19:09.446]              // -> [pidr1 <= 0x00000000]
+[19:19:09.446]            __var pidr2 = 0;
+[19:19:09.447]              // -> [pidr2 <= 0x00000000]
+[19:19:09.447]            __var jep106id = 0;
+[19:19:09.447]              // -> [jep106id <= 0x00000000]
+[19:19:09.447]            __var ROMTableBase = 0;
+[19:19:09.447]              // -> [ROMTableBase <= 0x00000000]
+[19:19:09.447]            __ap = 0;      // AHB-AP
+[19:19:09.447]              // -> [__ap <= 0x00000000]
+[19:19:09.448]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[19:19:09.449]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[19:19:09.449]              // -> [ROMTableBase <= 0xE00FF000]
+[19:19:09.449]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[19:19:09.451]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[19:19:09.451]              // -> [pidr1 <= 0x00000004]
+[19:19:09.452]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[19:19:09.453]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[19:19:09.453]              // -> [pidr2 <= 0x0000000A]
+[19:19:09.453]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[19:19:09.454]              // -> [jep106id <= 0x00000020]
+[19:19:09.454]          </block>
+[19:19:09.454]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[19:19:09.454]            // if-block "jep106id != 0x20"
+[19:19:09.454]              // =>  FALSE
+[19:19:09.455]            // skip if-block "jep106id != 0x20"
+[19:19:09.455]          </control>
+[19:19:09.455]        </sequence>
+[19:19:09.455]    </block>
+[19:19:09.455]  </sequence>
+[19:19:09.455]  
+[19:19:09.479]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[19:19:09.479]  
+[19:19:09.479]  <debugvars>
+[19:19:09.479]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[19:19:09.480]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[19:19:09.480]    __dp=0x00000000
+[19:19:09.480]    __ap=0x00000000
+[19:19:09.480]    __traceout=0x00000000   (Trace Disabled)
+[19:19:09.480]    __errorcontrol=0x00000000   (Skip Errors="False")
+[19:19:09.480]    DbgMCU_CR=0x00000007
+[19:19:09.480]  </debugvars>
+[19:19:09.480]  
+[19:19:09.481]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[19:19:09.481]    <block atomic="false" info="">
+[19:19:09.481]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[19:19:09.482]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[19:19:09.482]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[19:19:09.484]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[19:19:09.484]    </block>
+[19:19:09.484]  </sequence>
+[19:19:09.484]  
+[19:19:31.510]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[19:19:31.510]  
+[19:19:31.510]  <debugvars>
+[19:19:31.511]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[19:19:31.511]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[19:19:31.511]    __dp=0x00000000
+[19:19:31.511]    __ap=0x00000000
+[19:19:31.511]    __traceout=0x00000000   (Trace Disabled)
+[19:19:31.511]    __errorcontrol=0x00000000   (Skip Errors="False")
+[19:19:31.512]    DbgMCU_CR=0x00000007
+[19:19:31.512]  </debugvars>
+[19:19:31.512]  
+[19:19:31.512]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[19:19:31.512]    <block atomic="false" info="">
+[19:19:31.512]      Sequence("CheckID");
+[19:19:31.513]        <sequence name="CheckID" Pname="" disable="false" info="">
+[19:19:31.513]          <block atomic="false" info="">
+[19:19:31.513]            __var pidr1 = 0;
+[19:19:31.513]              // -> [pidr1 <= 0x00000000]
+[19:19:31.513]            __var pidr2 = 0;
+[19:19:31.513]              // -> [pidr2 <= 0x00000000]
+[19:19:31.513]            __var jep106id = 0;
+[19:19:31.514]              // -> [jep106id <= 0x00000000]
+[19:19:31.514]            __var ROMTableBase = 0;
+[19:19:31.514]              // -> [ROMTableBase <= 0x00000000]
+[19:19:31.514]            __ap = 0;      // AHB-AP
+[19:19:31.514]              // -> [__ap <= 0x00000000]
+[19:19:31.515]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[19:19:31.516]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[19:19:31.516]              // -> [ROMTableBase <= 0xE00FF000]
+[19:19:31.516]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[19:19:31.518]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[19:19:31.518]              // -> [pidr1 <= 0x00000004]
+[19:19:31.518]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[19:19:31.519]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[19:19:31.519]              // -> [pidr2 <= 0x0000000A]
+[19:19:31.520]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[19:19:31.520]              // -> [jep106id <= 0x00000020]
+[19:19:31.520]          </block>
+[19:19:31.520]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[19:19:31.520]            // if-block "jep106id != 0x20"
+[19:19:31.520]              // =>  FALSE
+[19:19:31.521]            // skip if-block "jep106id != 0x20"
+[19:19:31.521]          </control>
+[19:19:31.521]        </sequence>
+[19:19:31.521]    </block>
+[19:19:31.521]  </sequence>
+[19:19:31.521]  
+[19:19:31.544]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[19:19:31.544]  
+[19:19:31.545]  <debugvars>
+[19:19:31.545]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[19:19:31.545]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[19:19:31.545]    __dp=0x00000000
+[19:19:31.546]    __ap=0x00000000
+[19:19:31.546]    __traceout=0x00000000   (Trace Disabled)
+[19:19:31.546]    __errorcontrol=0x00000000   (Skip Errors="False")
+[19:19:31.546]    DbgMCU_CR=0x00000007
+[19:19:31.546]  </debugvars>
+[19:19:31.546]  
+[19:19:31.547]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[19:19:31.547]    <block atomic="false" info="">
+[19:19:31.547]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[19:19:31.548]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[19:19:31.548]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[19:19:31.550]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[19:19:31.550]    </block>
+[19:19:31.550]  </sequence>
+[19:19:31.550]  
+[19:20:30.657]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[19:20:30.657]  
+[19:20:30.657]  <debugvars>
+[19:20:30.657]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[19:20:30.658]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[19:20:30.658]    __dp=0x00000000
+[19:20:30.658]    __ap=0x00000000
+[19:20:30.658]    __traceout=0x00000000   (Trace Disabled)
+[19:20:30.658]    __errorcontrol=0x00000000   (Skip Errors="False")
+[19:20:30.659]    DbgMCU_CR=0x00000007
+[19:20:30.659]  </debugvars>
+[19:20:30.659]  
+[19:20:30.659]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[19:20:30.659]    <block atomic="false" info="">
+[19:20:30.659]      Sequence("CheckID");
+[19:20:30.660]        <sequence name="CheckID" Pname="" disable="false" info="">
+[19:20:30.660]          <block atomic="false" info="">
+[19:20:30.660]            __var pidr1 = 0;
+[19:20:30.660]              // -> [pidr1 <= 0x00000000]
+[19:20:30.660]            __var pidr2 = 0;
+[19:20:30.660]              // -> [pidr2 <= 0x00000000]
+[19:20:30.661]            __var jep106id = 0;
+[19:20:30.661]              // -> [jep106id <= 0x00000000]
+[19:20:30.661]            __var ROMTableBase = 0;
+[19:20:30.661]              // -> [ROMTableBase <= 0x00000000]
+[19:20:30.661]            __ap = 0;      // AHB-AP
+[19:20:30.661]              // -> [__ap <= 0x00000000]
+[19:20:30.662]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[19:20:30.663]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[19:20:30.663]              // -> [ROMTableBase <= 0xE00FF000]
+[19:20:30.663]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[19:20:30.665]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[19:20:30.665]              // -> [pidr1 <= 0x00000004]
+[19:20:30.665]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[19:20:30.667]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[19:20:30.668]              // -> [pidr2 <= 0x0000000A]
+[19:20:30.669]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[19:20:30.669]              // -> [jep106id <= 0x00000020]
+[19:20:30.669]          </block>
+[19:20:30.669]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[19:20:30.670]            // if-block "jep106id != 0x20"
+[19:20:30.670]              // =>  FALSE
+[19:20:30.670]            // skip if-block "jep106id != 0x20"
+[19:20:30.670]          </control>
+[19:20:30.670]        </sequence>
+[19:20:30.670]    </block>
+[19:20:30.670]  </sequence>
+[19:20:30.670]  
+[19:20:30.694]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[19:20:30.694]  
+[19:20:30.694]  <debugvars>
+[19:20:30.694]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[19:20:30.694]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[19:20:30.694]    __dp=0x00000000
+[19:20:30.695]    __ap=0x00000000
+[19:20:30.695]    __traceout=0x00000000   (Trace Disabled)
+[19:20:30.695]    __errorcontrol=0x00000000   (Skip Errors="False")
+[19:20:30.695]    DbgMCU_CR=0x00000007
+[19:20:30.695]  </debugvars>
+[19:20:30.696]  
+[19:20:30.696]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[19:20:30.696]    <block atomic="false" info="">
+[19:20:30.696]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[19:20:30.697]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[19:20:30.697]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[19:20:30.699]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[19:20:30.699]    </block>
+[19:20:30.699]  </sequence>
+[19:20:30.699]  
+[19:21:28.967]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[19:21:28.967]  
+[19:21:28.967]  <debugvars>
+[19:21:28.968]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[19:21:28.968]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[19:21:28.968]    __dp=0x00000000
+[19:21:28.968]    __ap=0x00000000
+[19:21:28.968]    __traceout=0x00000000   (Trace Disabled)
+[19:21:28.969]    __errorcontrol=0x00000000   (Skip Errors="False")
+[19:21:28.969]    DbgMCU_CR=0x00000007
+[19:21:28.969]  </debugvars>
+[19:21:28.969]  
+[19:21:28.969]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[19:21:28.969]    <block atomic="false" info="">
+[19:21:28.970]      Sequence("CheckID");
+[19:21:28.970]        <sequence name="CheckID" Pname="" disable="false" info="">
+[19:21:28.970]          <block atomic="false" info="">
+[19:21:28.970]            __var pidr1 = 0;
+[19:21:28.970]              // -> [pidr1 <= 0x00000000]
+[19:21:28.970]            __var pidr2 = 0;
+[19:21:28.971]              // -> [pidr2 <= 0x00000000]
+[19:21:28.971]            __var jep106id = 0;
+[19:21:28.971]              // -> [jep106id <= 0x00000000]
+[19:21:28.971]            __var ROMTableBase = 0;
+[19:21:28.971]              // -> [ROMTableBase <= 0x00000000]
+[19:21:28.971]            __ap = 0;      // AHB-AP
+[19:21:28.971]              // -> [__ap <= 0x00000000]
+[19:21:28.972]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[19:21:28.973]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[19:21:28.973]              // -> [ROMTableBase <= 0xE00FF000]
+[19:21:28.973]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[19:21:28.975]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[19:21:28.975]              // -> [pidr1 <= 0x00000004]
+[19:21:28.975]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[19:21:28.976]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[19:21:28.976]              // -> [pidr2 <= 0x0000000A]
+[19:21:28.976]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[19:21:28.977]              // -> [jep106id <= 0x00000020]
+[19:21:28.977]          </block>
+[19:21:28.977]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[19:21:28.977]            // if-block "jep106id != 0x20"
+[19:21:28.977]              // =>  FALSE
+[19:21:28.977]            // skip if-block "jep106id != 0x20"
+[19:21:28.978]          </control>
+[19:21:28.978]        </sequence>
+[19:21:28.978]    </block>
+[19:21:28.978]  </sequence>
+[19:21:28.978]  
+[19:21:29.001]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[19:21:29.001]  
+[19:21:29.002]  <debugvars>
+[19:21:29.002]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[19:21:29.002]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[19:21:29.002]    __dp=0x00000000
+[19:21:29.003]    __ap=0x00000000
+[19:21:29.003]    __traceout=0x00000000   (Trace Disabled)
+[19:21:29.003]    __errorcontrol=0x00000000   (Skip Errors="False")
+[19:21:29.003]    DbgMCU_CR=0x00000007
+[19:21:29.003]  </debugvars>
+[19:21:29.003]  
+[19:21:29.004]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[19:21:29.004]    <block atomic="false" info="">
+[19:21:29.004]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[19:21:29.005]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[19:21:29.006]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[19:21:29.007]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[19:21:29.007]    </block>
+[19:21:29.007]  </sequence>
+[19:21:29.008]  
+[19:26:48.059]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[19:26:48.059]  
+[19:26:48.059]  <debugvars>
+[19:26:48.059]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[19:26:48.060]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[19:26:48.060]    __dp=0x00000000
+[19:26:48.060]    __ap=0x00000000
+[19:26:48.060]    __traceout=0x00000000   (Trace Disabled)
+[19:26:48.060]    __errorcontrol=0x00000000   (Skip Errors="False")
+[19:26:48.061]    DbgMCU_CR=0x00000007
+[19:26:48.061]  </debugvars>
+[19:26:48.061]  
+[19:26:48.061]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[19:26:48.061]    <block atomic="false" info="">
+[19:26:48.061]      Sequence("CheckID");
+[19:26:48.062]        <sequence name="CheckID" Pname="" disable="false" info="">
+[19:26:48.062]          <block atomic="false" info="">
+[19:26:48.062]            __var pidr1 = 0;
+[19:26:48.062]              // -> [pidr1 <= 0x00000000]
+[19:26:48.062]            __var pidr2 = 0;
+[19:26:48.062]              // -> [pidr2 <= 0x00000000]
+[19:26:48.063]            __var jep106id = 0;
+[19:26:48.063]              // -> [jep106id <= 0x00000000]
+[19:26:48.063]            __var ROMTableBase = 0;
+[19:26:48.063]              // -> [ROMTableBase <= 0x00000000]
+[19:26:48.064]            __ap = 0;      // AHB-AP
+[19:26:48.064]              // -> [__ap <= 0x00000000]
+[19:26:48.064]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[19:26:48.065]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[19:26:48.065]              // -> [ROMTableBase <= 0xE00FF000]
+[19:26:48.065]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[19:26:48.067]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[19:26:48.067]              // -> [pidr1 <= 0x00000004]
+[19:26:48.068]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[19:26:48.069]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[19:26:48.069]              // -> [pidr2 <= 0x0000000A]
+[19:26:48.070]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[19:26:48.070]              // -> [jep106id <= 0x00000020]
+[19:26:48.070]          </block>
+[19:26:48.070]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[19:26:48.070]            // if-block "jep106id != 0x20"
+[19:26:48.070]              // =>  FALSE
+[19:26:48.071]            // skip if-block "jep106id != 0x20"
+[19:26:48.071]          </control>
+[19:26:48.071]        </sequence>
+[19:26:48.071]    </block>
+[19:26:48.071]  </sequence>
+[19:26:48.071]  
+[19:26:48.094]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[19:26:48.095]  
+[19:26:48.095]  <debugvars>
+[19:26:48.095]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[19:26:48.095]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[19:26:48.095]    __dp=0x00000000
+[19:26:48.096]    __ap=0x00000000
+[19:26:48.096]    __traceout=0x00000000   (Trace Disabled)
+[19:26:48.096]    __errorcontrol=0x00000000   (Skip Errors="False")
+[19:26:48.096]    DbgMCU_CR=0x00000007
+[19:26:48.096]  </debugvars>
+[19:26:48.096]  
+[19:26:48.097]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[19:26:48.097]    <block atomic="false" info="">
+[19:26:48.097]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[19:26:48.098]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[19:26:48.099]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[19:26:48.100]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[19:26:48.100]    </block>
+[19:26:48.100]  </sequence>
+[19:26:48.101]  
+[19:27:42.563]  **********  Sequence "DebugDeviceUnlock"  (Context="Connect", Pname="", info="")
+[19:27:42.563]  
+[19:27:42.563]  <debugvars>
+[19:27:42.564]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[19:27:42.564]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[19:27:42.565]    __dp=0x00000000
+[19:27:42.565]    __ap=0x00000000
+[19:27:42.565]    __traceout=0x00000000   (Trace Disabled)
+[19:27:42.565]    __errorcontrol=0x00000000   (Skip Errors="False")
+[19:27:42.565]    DbgMCU_CR=0x00000007
+[19:27:42.566]  </debugvars>
+[19:27:42.566]  
+[19:27:42.566]  <sequence name="DebugDeviceUnlock" Pname="" disable="false" info="">
+[19:27:42.566]    <block atomic="false" info="">
+[19:27:42.566]      Sequence("CheckID");
+[19:27:42.566]        <sequence name="CheckID" Pname="" disable="false" info="">
+[19:27:42.567]          <block atomic="false" info="">
+[19:27:42.567]            __var pidr1 = 0;
+[19:27:42.567]              // -> [pidr1 <= 0x00000000]
+[19:27:42.567]            __var pidr2 = 0;
+[19:27:42.567]              // -> [pidr2 <= 0x00000000]
+[19:27:42.567]            __var jep106id = 0;
+[19:27:42.568]              // -> [jep106id <= 0x00000000]
+[19:27:42.568]            __var ROMTableBase = 0;
+[19:27:42.568]              // -> [ROMTableBase <= 0x00000000]
+[19:27:42.568]            __ap = 0;      // AHB-AP
+[19:27:42.568]              // -> [__ap <= 0x00000000]
+[19:27:42.568]            ROMTableBase = ReadAP(0xF8) & ~0x3;
+[19:27:42.569]              // -> [ReadAP(0x000000F8) => 0xE00FF003] (__dp=0, __ap=0)
+[19:27:42.570]              // -> [ROMTableBase <= 0xE00FF000]
+[19:27:42.570]            pidr1 = Read32(ROMTableBase + 0x0FE4);
+[19:27:42.571]              // -> [Read32(0xE00FFFE4) => 0x00000004] (__dp=0, __ap=0)
+[19:27:42.572]              // -> [pidr1 <= 0x00000004]
+[19:27:42.572]            pidr2 = Read32(ROMTableBase + 0x0FE8);
+[19:27:42.573]              // -> [Read32(0xE00FFFE8) => 0x0000000A] (__dp=0, __ap=0)
+[19:27:42.573]              // -> [pidr2 <= 0x0000000A]
+[19:27:42.574]            jep106id = ((pidr2 & 0x7) << 4 ) | ((pidr1 >> 4) & 0xF);
+[19:27:42.574]              // -> [jep106id <= 0x00000020]
+[19:27:42.574]          </block>
+[19:27:42.574]          <control if="jep106id != 0x20" while="" timeout="0" info="">
+[19:27:42.574]            // if-block "jep106id != 0x20"
+[19:27:42.574]              // =>  FALSE
+[19:27:42.575]            // skip if-block "jep106id != 0x20"
+[19:27:42.575]          </control>
+[19:27:42.575]        </sequence>
+[19:27:42.575]    </block>
+[19:27:42.575]  </sequence>
+[19:27:42.575]  
+[19:27:42.599]  **********  Sequence "DebugCoreStart"  (Context="Connect", Pname="", info="")
+[19:27:42.599]  
+[19:27:42.599]  <debugvars>
+[19:27:42.599]    __protocol=0x00010002   (Protocol="SWD", SWJ-DP="True")
+[19:27:42.599]    __connection=0x00020002   (Connection Type="Flash", Reset Type="Reset Error")
+[19:27:42.600]    __dp=0x00000000
+[19:27:42.600]    __ap=0x00000000
+[19:27:42.600]    __traceout=0x00000000   (Trace Disabled)
+[19:27:42.600]    __errorcontrol=0x00000000   (Skip Errors="False")
+[19:27:42.600]    DbgMCU_CR=0x00000007
+[19:27:42.601]  </debugvars>
+[19:27:42.601]  
+[19:27:42.601]  <sequence name="DebugCoreStart" Pname="" disable="false" info="">
+[19:27:42.601]    <block atomic="false" info="">
+[19:27:42.601]      Write32(0xE000EDF0, 0xA05F0001);                                        // Enable Core Debug via DHCSR
+[19:27:42.603]        // -> [Write32(0xE000EDF0, 0xA05F0001)] (__dp=0, __ap=0)
+[19:27:42.603]      Write32(0xE0042004, DbgMCU_CR);                                         // DBGMCU_CR: Configure MCU Debug
+[19:27:42.604]        // -> [Write32(0xE0042004, 0x00000007)] (__dp=0, __ap=0)
+[19:27:42.605]    </block>
+[19:27:42.605]  </sequence>
+[19:27:42.605]  
