@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">SR71 雷达分级测试</string>
+    <string name="app_name">矿用机车避障视频系统</string>
 
     <style name="RegionInput">
         <item name="android:layout_width">0dp</item>

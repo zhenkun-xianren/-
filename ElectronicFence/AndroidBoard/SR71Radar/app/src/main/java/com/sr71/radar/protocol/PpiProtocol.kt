@@ -3,11 +3,18 @@ package com.sr71.radar.protocol
 /** S7-200 PPI 单主站写位报文。M 区地址按位偏移，M0.3 的地址就是 3。 */
 object PpiProtocol {
 
-    /** 提醒不写 PLC；普通报警=M0.0/M0.1；制动=M0.0～M0.3。 */
-    fun maskForAlarm(level: Int): Int = when {
-        level >= 3 -> 0x0F
-        level >= 2 -> 0x03
-        else -> 0x00
+    /** OB1 copies M0.0 and M0.1 to the two assigned outputs. */
+    fun maskForAlarm(level: Int): Int = when (level) {
+        0 -> 0b10
+        1 -> 0b11
+        2 -> 0b01
+        else -> throw IllegalArgumentException("Unknown radar level $level")
+    }
+
+    // Never include M0.2 or M0.3, including reconnect and periodic refresh.
+    internal fun bitsForWrite(target: Int, confirmed: Int, periodic: Boolean, controlKnown: Boolean): List<Int> {
+        val bits = if (!controlKnown) listOf(0) else if (target == 1) listOf(1, 0) else listOf(0, 1)
+        return bits.filter { periodic || confirmed < 0 || ((target xor confirmed) and (1 shl it)) != 0 }
     }
 
     /** 生成 38 字节“写 M 区单个位”SD2 帧，FCS 为 DA～DU 的字节和。 */

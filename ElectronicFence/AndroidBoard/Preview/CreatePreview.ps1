@@ -19,7 +19,7 @@ Copy-Item "$PSScriptRoot\DistanceInputs.kt" -Destination "$preview\$src\ui\Dista
 Copy-Item "$gitBoard\app\src\test\java\com\sr71\radar\control\RadarFixture.kt" -Destination "$preview\$src\control\RadarFixture.kt"
 $uiMain="$preview\$src\MainActivity.kt"
 $uiPanel="$preview\$src\ui\StopPreviewPanel.kt"
-$source=[IO.File]::ReadAllText("$k\MainActivity.kt")
+$source=[IO.File]::ReadAllText("$k\MainActivity.kt").Replace('private val simulationMode = false','private val simulationMode = true').Replace('private val socketCan = SocketCan()', 'private val socketCan by lazy { SocketCan() }')
 $from=$source.IndexOf('    override fun onCreate(savedInstanceState: Bundle?) {')
 if ($from -lt 0) { throw 'Board entry point missing' }
 $to=$source.IndexOf('    override fun onDestroy()', $from)
@@ -34,6 +34,7 @@ $launch=@'
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        check(simulationMode)
         buildUi()
         tvClock.text = clockFmt.format(Date())
         val inputs = com.sr71.radar.ui.DistanceInputs(this, distanceCycles) {
@@ -66,10 +67,11 @@ $launch=@'
 
 '@
 $testSource=$source.Substring(0,$from)+$launch+$source.Substring($to)
+if ($launch -match 'openCan\(|startRx\(|PpiMaster\(|ModbusSlave\(|BoardMaster\('){ throw 'Unexpected hardware initialization' }
 [IO.File]::WriteAllText($uiMain,$testSource,[Text.UTF8Encoding]::new($false))
 if($source.Substring($source.IndexOf('    private fun buildUi()')) -cne $testSource.Substring($testSource.IndexOf('    private fun buildUi()'))){throw 'UI mismatch'}
 if((Get-FileHash "$k\ui\StopPreviewPanel.kt").Hash -ne (Get-FileHash $uiPanel).Hash){throw 'Widget changed'}
-$gradle=[IO.File]::ReadAllText("$gitBoard\app\build.gradle").Replace('applicationId "com.sr71.radar.distancebench"','applicationId "com.sr71.radar.uipreview"').Replace('versionCode 12','versionCode 14').Replace('versionName "1.5.1-distance.1"','versionName "1.5.1-preview.4"').Replace('abiFilters "arm64-v8a", "armeabi-v7a"','abiFilters "x86", "arm64-v8a", "armeabi-v7a"')
+$gradle=[IO.File]::ReadAllText("$gitBoard\app\build.gradle").Replace('applicationId "com.sr71.radar"','applicationId "com.sr71.radar.uipreview"').Replace('versionCode 11','versionCode 15').Replace('versionName "1.5.1"','versionName "1.5.1-preview.5"').Replace('abiFilters "arm64-v8a", "armeabi-v7a"','abiFilters "x86", "arm64-v8a", "armeabi-v7a"')
 if (!$gradle.Contains('applicationId "com.sr71.radar.uipreview"')) { throw 'Invalid preview package ID' }
 [IO.File]::WriteAllText("$preview\app\build.gradle",$gradle,[Text.UTF8Encoding]::new($false))
 @'

@@ -15,9 +15,10 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.ToggleButton
 
-/** Local radar filters. No physical outputs and no saved switch state. */
+/** Radar detection filters. Both categories start enabled each time. */
 internal class StopPreviewPanel(
     context: Context,
+    private val simulation: Boolean = false,
     private val onPreviewChanged: (DetectionPreview) -> Unit,
 ) : LinearLayout(context) {
     companion object {
@@ -68,7 +69,7 @@ internal class StopPreviewPanel(
             })
             addView(scope, LayoutParams(0, MATCH_PARENT, 1f))
             addView(TextView(context).apply {
-                text = "分级测试 · 无硬件输出"
+                text = if (simulation) "模拟 · 无硬件输出" else "一级 5 m  ·  二级 3 m"
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, 13f)
                 setTextColor(HudStyle.AMBER)
             })
@@ -82,9 +83,9 @@ internal class StopPreviewPanel(
     }
 
     private fun option(label: String) = ToggleButton(context).apply {
-        // No persistent ID or saved state. A new board screen always starts with both off.
+        // No persistent ID or saved state. A new board screen always starts with both on.
         isSaveEnabled = false
-        isChecked = false
+        isChecked = true
         isAllCaps = false
         buttonDrawable = null
         stateListAnimator = null
@@ -106,10 +107,10 @@ internal class StopPreviewPanel(
         }
         textOn = styledLabel(true)
         textOff = styledLabel(false)
-        text = textOff
+        text = textOn
         fun render(on: Boolean) {
             val state = if (on) "开" else "关"
-            contentDescription = "$label，停车断电演示，$state"
+            contentDescription = "$label，雷达检测，$state"
             setTextColor(if (on) HudStyle.ACCENT else HudStyle.TXT)
             background = GradientDrawable().apply {
                 setColor(if (on) Color.parseColor("#063640") else Color.parseColor("#101E2B"))
@@ -121,6 +122,6 @@ internal class StopPreviewPanel(
             render(on)
             publishPreview()
         }
-        render(false)
+        render(true)
     }
 }

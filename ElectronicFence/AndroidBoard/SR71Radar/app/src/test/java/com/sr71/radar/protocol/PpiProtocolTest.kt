@@ -11,11 +11,17 @@ class PpiProtocolTest {
 
     @Test
     fun alarmMaskMatchesPlcMapping() {
-        assertEquals(0x00, PpiProtocol.maskForAlarm(0))
-        assertEquals(0x00, PpiProtocol.maskForAlarm(1))
-        assertEquals(0x03, PpiProtocol.maskForAlarm(2))
-        assertEquals(0x0F, PpiProtocol.maskForAlarm(3))
-        assertEquals(0x00, PpiProtocol.maskForAlarm(-1))
+        assertEquals(2, PpiProtocol.maskForAlarm(0))
+        assertEquals(3, PpiProtocol.maskForAlarm(1))
+        assertEquals(1, PpiProtocol.maskForAlarm(2))
+        for (wanted in 1..3) for (confirmed in -1..3) for (periodic in listOf(true, false)) {
+            val bits = PpiProtocol.bitsForWrite(wanted, confirmed, periodic, true)
+            assertTrue(bits.all { it == 0 || it == 1 })
+            if (periodic || confirmed < 0) assertEquals(setOf(0, 1), bits.toSet())
+            else assertEquals((wanted xor confirmed).countOneBits(), bits.size)
+            assertFalse(PpiProtocol.bitsForWrite(wanted, confirmed, periodic, false).contains(1))
+        }
+        assertEquals(listOf(1, 0), PpiProtocol.bitsForWrite(1, 2, false, true))
     }
 
     @Test
@@ -27,7 +33,7 @@ class PpiProtocolTest {
     }
 
     @Test
-    fun writesFourIndependentBitsWithCorrectChecksum() {
+    fun frameEncoderRetainsOriginalBitAddressAndChecksum() {
         for (bit in 0 until 4) {
             for (value in booleanArrayOf(false, true)) {
                 val f = PpiProtocol.buildWriteBitFrame(2, 0, bit, value)

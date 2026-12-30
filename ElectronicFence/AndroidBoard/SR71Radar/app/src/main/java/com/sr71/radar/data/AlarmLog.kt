@@ -32,6 +32,15 @@ class AlarmLog(dir: File) {
     }
 
     @Synchronized
+    fun fault(source: String, reason: String, active: Boolean) {
+        val now = Date()
+        val event = if (active) "故障" else "恢复"
+        val file = File(dir, "faults_${ff.format(now)}.csv")
+        if (!file.exists()) file.writeText("时间,事件,设备,原因\n", Charsets.UTF_8)
+        file.appendText("${tf.format(now)},$event,$source,$reason\n", Charsets.UTF_8)
+    }
+
+    @Synchronized
     fun onLevelChange(old: Int, new: Int, detail: String) {
         if (old == new) return
         try {

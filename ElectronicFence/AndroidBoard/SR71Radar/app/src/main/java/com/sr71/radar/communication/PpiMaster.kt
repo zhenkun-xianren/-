@@ -4,11 +4,11 @@ import com.sr71.radar.driver.SerialPort
 import com.sr71.radar.protocol.PpiProtocol
 
 /**
- * 西门子 S7-200 PPI 主站：平板通过 485 主动写 PLC 的 M0.0～M0.3。
+ * 西门子 S7-200 PPI 主站：平板通过 485 主动写 PLC 的 M0.0、M0.1。
  * 串口固定 9600、8E1；站号由本机配置指定。
  *
- * 报警映射：提醒=0000；普通报警=0011；制动=1111；解除=0000。
- * 每个位单独写入，不覆盖 MB0 的 M0.4～M0.7。
+ * M0.0 为报警请求，M0.1 为运行允许请求。
+ * 每个位单独写入，不写 M0.2～M0.7。
  * 状态改变立即写入；每 5 秒重同步一次，通讯异常后自动重连。
  */
 class PpiMaster(
@@ -19,7 +19,9 @@ class PpiMaster(
 ) {
     @Volatile private var running = false
     private var thread: Thread? = null
-    @Volatile private var wantMask = 0
+    private data class Request(val mask: Int, val controlKnown: Boolean)
+    @Volatile private var wanted: Request? = null
+    @Volatile var fault = false; private set
     @Volatile private var dirty = true
 
     @Volatile var online = false; private set
@@ -28,10 +30,10 @@ class PpiMaster(
     @Volatile var writeErrCount = 0L; private set
     @Volatile var lastError = ""; private set
 
-    fun setAlarmLevel(level: Int) {
-        val mask = PpiProtocol.maskForAlarm(level)
-        if (mask != wantMask) {
-            wantMask = mask
+    fun setAlarmLevel(level: Int, controlKnown: Boolean) {
+        val next = Request(PpiProtocol.maskForAlarm(level), controlKnown)
+        if (wanted != next) {
+            wanted = next
             dirty = true
         }
     }
@@ -54,6 +56,7 @@ class PpiMaster(
             try {
                 serve()
             } catch (t: Throwable) {
+                fault = true
                 lastError = t.message ?: t.javaClass.simpleName
                 setOnline(false)
                 onLog("× PPI 通讯异常：$lastError，2 s 后重连")
@@ -75,23 +78,31 @@ class PpiMaster(
                     Thread.sleep(20)
                     continue
                 }
-                val target = wantMask
-                val onlyChanged = !periodic && confirmedMask >= 0
-                for (bit in 0 until 4) {
-                    val targetOn = ((target ushr bit) and 1) != 0
-                    val confirmedOn = ((confirmedMask ushr bit) and 1) != 0
-                    if (onlyChanged && targetOn == confirmedOn) continue
-                    writeBit(fd, bit, targetOn)
+                val request = wanted
+                if (request == null) { Thread.sleep(20); continue }
+                dirty = false
+                val target = request.mask
+                val bits = PpiProtocol.bitsForWrite(target, confirmedMask, periodic, request.controlKnown)
+                for (bit in bits) {
+                    if (!running || request !== wanted) break
+                    writeBit(fd, bit, (target and (1 shl bit)) != 0)
                     writeOkCount++
                     Thread.sleep(8)
                 }
+                if (!running) break
+                if (request !== wanted) {
+                    // An interrupted two-bit update cannot be treated as confirmed.
+                    confirmedMask = -1
+                    dirty = true
+                    continue
+                }
                 val previous = confirmedMask
-                confirmedMask = target
-                dirty = target != wantMask
+                confirmedMask = if (request.controlKnown) target else -1
                 lastSync = System.currentTimeMillis()
+                fault = false
                 setOnline(true)
-                if (previous != target) {
-                    onLog("√ PLC 已确认 M0.0～M0.3 = ${maskText(target)}")
+                if (previous != confirmedMask && confirmedMask >= 0) {
+                    onLog("√ PLC 已确认 " + maskText(target))
                 }
             }
         } finally {
@@ -175,5 +186,5 @@ class PpiMaster(
     }
 
     private fun maskText(mask: Int): String =
-        (0 until 4).joinToString("、") { i -> "M0.$i=${(mask ushr i) and 1}" }
+        (0 until 2).joinToString("、") { i -> "M0.$i=${(mask ushr i) and 1}" }
 }
