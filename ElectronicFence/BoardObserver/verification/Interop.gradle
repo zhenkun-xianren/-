@@ -1,0 +1,8 @@
+allprojects {
+    afterEvaluate { project ->
+        if (project.name == 'app') {
+            project.android.sourceSets.test.java.srcDir(System.getenv("OBSERVER_INTEROP"))
+            project.tasks.withType(Test).configureEach { environment "OBSERVER_BRIDGE_TEST", System.getenv("OBSERVER_BRIDGE_TEST") }
+        }
+    }
+}

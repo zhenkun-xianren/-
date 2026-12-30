@@ -1,0 +1,15 @@
+allprojects {
+    afterEvaluate { project ->
+        if(project.name=='app') {
+            project.android.sourceSets.test.java.srcDir(System.getenv('OBSERVER_UI_TEST'))
+            project.android.testOptions.unitTests.includeAndroidResources=true
+            project.dependencies.add('testImplementation','org.robolectric:robolectric:4.12.2')
+            project.dependencies.add('testImplementation','com.google.guava:guava:33.0.0-android')
+            project.tasks.withType(Test).configureEach {
+                systemProperty 'robolectric.dependency.dir',System.getenv('OBSERVER_ANDROID')
+                systemProperty 'screens',System.getenv('OBSERVER_SHOTS')
+                maxHeapSize='1500m'
+            }
+        }
+    }
+}
