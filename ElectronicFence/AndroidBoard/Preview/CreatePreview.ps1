@@ -17,7 +17,6 @@ foreach($name in @('java','res','cpp')){
 }
 $uiMain="$preview\$src\MainActivity.kt"
 $uiPanel="$preview\$src\ui\StopPreviewPanel.kt"
-Copy-Item -LiteralPath "$PSScriptRoot\SimulationTable.kt" -Destination "$preview\$src\ui"
 $source=[IO.File]::ReadAllText("$k\MainActivity.kt")
 $from=$source.IndexOf('    override fun onCreate(savedInstanceState: Bundle?) {')
 if ($from -lt 0) { throw 'Board entry point missing' }
@@ -33,8 +32,15 @@ $launch=@'
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val simulation = com.sr71.radar.ui.SimulationTable(this, channels.associate { it.sensorId to it.name })
-        stopPreview.onPreviewChanged = simulation::render
+        // Keep per-channel state available to screen readers without covering the radar.
+        stopPreview.onPreviewChanged = { state ->
+            switchButtons.forEach { (ch, button) ->
+                val person = if (state.personAlarm(ch.sensorId, present = true)) "开" else "关"
+                val item = if (state.stationaryAlarm(ch.sensorId, present = true)) "开" else "关"
+                val output = if (ch.enabled) "开" else "关"
+                button.contentDescription = "${ch.name} $output，检测人 $person，检测静止物品 $item"
+            }
+        }
         buildUi()
         tvClock.text = clockFmt.format(Date())
         tvCanInfo.text = "演示 · 未接硬件"
@@ -55,8 +61,6 @@ $launch=@'
             }
         }
         railBtns.forEach { it.isEnabled = false }
-        (radar.parent as FrameLayout).addView(simulation, FrameLayout.LayoutParams(
-            552, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         refreshChanButtons()
     }
 
@@ -65,7 +69,7 @@ $testSource=$source.Substring(0,$from)+$launch+$source.Substring($to)
 [IO.File]::WriteAllText($uiMain,$testSource,[Text.UTF8Encoding]::new($false))
 if($source.Substring($source.IndexOf('    private fun buildUi()')) -cne $testSource.Substring($testSource.IndexOf('    private fun buildUi()'))){throw 'UI mismatch'}
 if((Get-FileHash "$k\ui\StopPreviewPanel.kt").Hash -ne (Get-FileHash $uiPanel).Hash){throw 'Widget changed'}
-$gradle=[IO.File]::ReadAllText("$gitBoard\app\build.gradle").Replace('applicationId "com.sr71.radar"','applicationId "com.sr71.radar.uipreview"').Replace('versionCode 11','versionCode 12').Replace('versionName "1.5.1"','versionName "1.5.1-preview.2"').Replace('abiFilters "arm64-v8a", "armeabi-v7a"','abiFilters "x86", "arm64-v8a", "armeabi-v7a"')
+$gradle=[IO.File]::ReadAllText("$gitBoard\app\build.gradle").Replace('applicationId "com.sr71.radar"','applicationId "com.sr71.radar.uipreview"').Replace('versionCode 11','versionCode 13').Replace('versionName "1.5.1"','versionName "1.5.1-preview.3"').Replace('abiFilters "arm64-v8a", "armeabi-v7a"','abiFilters "x86", "arm64-v8a", "armeabi-v7a"')
 if (!$gradle.Contains('applicationId "com.sr71.radar.uipreview"')) { throw 'Invalid preview package ID' }
 [IO.File]::WriteAllText("$preview\app\build.gradle",$gradle,[Text.UTF8Encoding]::new($false))
 @'
