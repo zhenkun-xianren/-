@@ -311,6 +311,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        mirror?.close()
+        mirror = null
         if (!AppConfig.configured) { super.onDestroy(); return }
         running.set(false)
         aiRunning.set(false)
@@ -1358,7 +1360,11 @@ class MainActivity : AppCompatActivity() {
         tvAiStatus?.setPadding(0, 2, 0, 4)
         c.addView(tvAiStatus)
 
-        // 退出系统（需密码）
+        // 仅在本次会话中共享雷达目标
+        val share = styleBtn(Button(this))
+        share.text = "雷达共享 · 手机查看"
+        share.setOnClickListener { showRadarShare() }
+        c.addView(share, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 48))
         val btnExit = styleBtn(Button(this))
         btnExit.text = "⏻ 退出系统（需密码）"
         btnExit.textSize = 13f
@@ -1645,6 +1651,39 @@ class MainActivity : AppCompatActivity() {
         }.also { it.start() }
     }
 
+    @Volatile private var mirror: RadarMirror? = null
+
+    private fun showRadarShare() {
+        val live = mirror
+        val dlg = android.app.AlertDialog.Builder(this).setTitle("雷达共享 · 只读")
+        if (live != null) {
+            dlg.setMessage("地址：" + live.host.hostAddress + "\n状态：" + live.state + "\n连接码：" + live.code + "\n仅限可信局域网，关闭后连接码作废。")
+                .setPositiveButton("关闭共享") { _, _ -> mirror = null; live.close() }
+                .setNegativeButton("返回", null).show()
+            return
+        }
+        val ips = runCatching {
+            java.net.NetworkInterface.getNetworkInterfaces().toList().flatMap {
+                it.inetAddresses.toList()
+            }.filter { it is java.net.Inet4Address && it.isSiteLocalAddress }
+        }.getOrDefault(emptyList())
+        if (ips.isEmpty()) {
+            dlg.setMessage("没有可用的局域网地址").setPositiveButton("返回", null).show()
+            return
+        }
+        dlg.setTitle("选择共享地址 · 仅限可信局域网")
+            .setItems(ips.map { it.hostAddress }.toTypedArray()) { _, index ->
+                val addr = ips[index]
+                val next = RadarMirror(addr)
+                mirror = next
+                next.start()
+                android.app.AlertDialog.Builder(this).setTitle("已请求开启雷达共享")
+                    .setMessage("地址：" + addr.hostAddress + "\n连接码：" + next.code +
+                        "\n只传目标数据，不传视频。再次点击雷达共享可检查状态或关闭。")
+                    .setPositiveButton("知道了", null).show()
+            }.setNegativeButton("取消", null).show()
+    }
+
     private fun handleFrame(ret: LongArray) {
         val id = ret[0].toInt()
         val len = ret[3].toInt()
@@ -1652,6 +1691,9 @@ class MainActivity : AppCompatActivity() {
         val (sid, type) = Sr71Protocol.classify2(id) ?: return
         val ch = chanMap[sid] ?: return          // 只认 ID 1/2/3/4 四台雷达
         val data = ByteArray(8) { ret[4 + it].toByte() }
+        if (ch.enabled && (type == "OBJ_STATUS" || type == "OBJ_GENERAL")) {
+            mirror?.frames?.receive(sid, type == "OBJ_STATUS", data, System.nanoTime() / 1_000_000L)
+        }
         ch.frameCount++
         ch.lastFrameTs = System.currentTimeMillis()
         // P1 熔断复位：收到帧说明总线活着，重置看门狗重启计数
