@@ -149,6 +149,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var videoFront: VideoPane
     private lateinit var videoRear: VideoPane
     private lateinit var rightCol: LinearLayout
+    private val stopPreview by lazy { StopPreviewPanel(this) }
     private lateinit var fullLayer: FrameLayout
     private val showButtons = mutableMapOf<RadarChannel, Button>()
     private val switchButtons = mutableMapOf<RadarChannel, Button>()
@@ -706,7 +707,7 @@ class MainActivity : AppCompatActivity() {
         videoRear.bind("后视频", AppConfig.camRear)
         videoRear.onToggleFull = { toggleVideoFull(it) }
         rightCol.addView(videoRear, StopPreviewPanel.videoLayout())
-        rightCol.addView(StopPreviewPanel(this), LinearLayout.LayoutParams(
+        rightCol.addView(stopPreview, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, StopPreviewPanel.HEIGHT))
         // AI 轨道/走廊绘制完成回调
         videoFront.onCorridorDrawn = { p, pts -> onCorridorDrawn(p, pts) }
@@ -995,6 +996,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshChanButtons() {
+        stopPreview.showOutputs(channels.filter { it.enabled }.associate { it.sensorId to it.name })
         // 四路显示切换按钮：当前显示的雷达高亮
         for ((ch, b) in showButtons) setBtnActive(b, activeChan == ch)
         // 四路独立输出开关：文字+颜色表示输出状态

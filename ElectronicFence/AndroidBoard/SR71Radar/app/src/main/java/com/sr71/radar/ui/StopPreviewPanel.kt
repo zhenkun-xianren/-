@@ -23,6 +23,30 @@ internal class StopPreviewPanel(context: Context) : LinearLayout(context) {
         fun videoLayout() = LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f)
     }
 
+    private val person = option("检测人")
+    private val stationary = option("检测静止物品")
+    private val scope = TextView(context).apply {
+        gravity = Gravity.CENTER
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, 14f)
+        typeface = Typeface.DEFAULT_BOLD
+    }
+    private var enabledOutputs = emptyMap<Int, String>()
+    var onPreviewChanged: ((DetectionPreview) -> Unit)? = null
+
+    // The cyan display selector does not affect which channels can participate.
+    fun showOutputs(enabled: Map<Int, String>) {
+        if (enabledOutputs == enabled && scope.text.isNotEmpty()) return
+        enabledOutputs = enabled
+        val directions = enabled.values.joinToString("  ") { it.removeSuffix("雷达") }
+        scope.text = if (enabled.isEmpty()) "雷达全关" else "已开雷达  $directions"
+        scope.setTextColor(if (enabled.isEmpty()) HudStyle.TXT_DIM else HudStyle.NEON)
+        publishPreview()
+    }
+
+    private fun publishPreview() {
+        onPreviewChanged?.invoke(DetectionPreview(enabledOutputs.keys, person.isChecked, stationary.isChecked))
+    }
+
     init {
         orientation = VERTICAL
         setPadding(0, 8, 0, 0)
@@ -33,7 +57,8 @@ internal class StopPreviewPanel(context: Context) : LinearLayout(context) {
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, 15f)
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(HudStyle.TXT)
-            }, LayoutParams(0, MATCH_PARENT, 1f))
+            })
+            addView(scope, LayoutParams(0, MATCH_PARENT, 1f))
             addView(TextView(context).apply {
                 text = "仅界面演示 · 未接入控制"
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, 13f)
@@ -42,8 +67,8 @@ internal class StopPreviewPanel(context: Context) : LinearLayout(context) {
         }
         addView(header, LayoutParams(MATCH_PARENT, 24))
         val buttons = LinearLayout(context).apply {
-            addView(option("检测到人"), LayoutParams(0, MATCH_PARENT, 1f))
-            addView(option("检测到静止物"), LayoutParams(0, MATCH_PARENT, 1f).apply { leftMargin = 10 })
+            addView(person, LayoutParams(0, MATCH_PARENT, 1f))
+            addView(stationary, LayoutParams(0, MATCH_PARENT, 1f).apply { leftMargin = 10 })
         }
         addView(buttons, LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = 6 })
     }
@@ -84,7 +109,10 @@ internal class StopPreviewPanel(context: Context) : LinearLayout(context) {
                 cornerRadius = 12f
             }
         }
-        setOnCheckedChangeListener { _, on -> render(on) }
+        setOnCheckedChangeListener { _, on ->
+            render(on)
+            publishPreview()
+        }
         render(false)
     }
 }
