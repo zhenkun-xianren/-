@@ -27,6 +27,7 @@ dialog{margin:auto;background:#0d1a26;color:#eef7ff;border:1px solid #264056;bor
 #list{max-height:129px}#list button{height:43px}#online{flex:none}#state{min-height:51px}#title{font-size:clamp(18px,5.3vw,24px)}
 #foot{font-size:12px}button{touch-action:manipulation}
 @media(max-width:360px){#heading{padding:10px 8px}#selected{font-size:12px}#detail{font-size:11px}#stats b{font-size:17px}}
+#pcTag{font-family:monospace;font-size:16px;letter-spacing:1px;color:var(--cyan,#00e5ff)}#pairPin{letter-spacing:3px;font-size:19px}#pairPin::placeholder{font-size:14px;letter-spacing:0}#pairInfo{color:#ffb450}
 </style>
 <header><span><svg viewBox="0 0 32 32" fill="none" stroke="#00e5ff" stroke-width="2"><path d="M16 2a14 14 0 1 0 14 14M16 8a8 8 0 1 0 8 8M16 16L27 5"/><circle cx="26" cy="6" r="3" fill="#ffab42" stroke="none"/></svg>围栏雷达</span><button id="connect" aria-label="连接设备或切换模拟场景" onclick="setup()"></button></header>
 <button id="startDemo" onclick="demo(0)">无硬件？打开模拟雷达</button>
@@ -41,24 +42,64 @@ dialog{margin:auto;background:#0d1a26;color:#eef7ff;border:1px solid #264056;bor
 <div id="actions" class="row"><button onclick="shot(0)" id="events">疑似人抓拍</button><button id="save" onclick="storeShot(capture())">保存雷达图</button></div>
 <div id="foot">按速度与轨迹推断，静止人员可能漏报。<br>横向以所选雷达为准，左负右正。仅供观察。</div>
 <dialog id="config"><div class="row"><h3>连接雷达</h3><button class="x" onclick="$('config').close()">×</button></div>
-<p>手机或电脑均可开热点。另一端连入后，填写电脑转发器窗口显示的 IP 和连接码。也可填写同一局域网内安卓板的共享地址。</p>
+<p>打开手机热点，电脑连入后启动转发器。首次配对后会自动重连。</p>
+<div class="row"><button class="main" onclick="startAuto(false)">自动连接电脑</button><button onclick="startAuto(true)">解除配对</button></div>
+<p>手动连接安卓板或旧版电脑</p>
 <label>电脑或安卓板 IP<input id="host" placeholder="输入电脑或安卓板的局域网 IP" inputmode="decimal"></label>
 <label>8 位连接码<input id="pin" placeholder="查看发送端显示的连接码" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label>
 <label>通道编号 · 前 / 后 / 左 / 右<select id="map"><option value="1">1 / 2 / 3 / 4　新版四雷达</option><option value="0">0 / 1 / 2 / 3　旧版编号</option></select></label>
 <p id="message"></p><div class="row"><button onclick="stopAll()">断开</button><button class="main" onclick="connectNow()">连接</button></div>
 <button id="demo" onclick="demo()">查看模拟雷达图 · 非实测</button></dialog>
+<dialog id="pairDialog">
+<div class="row"><h3>发现电脑</h3><button class="x" onclick="later()">×</button></div>
+<p>核对电脑窗口的标识 <b id="pcTag"></b>，输入一次配对码，以后打开 App 自动连接。</p>
+<form onsubmit="pairNow();return false">
+<label>8 位配对码<input id="pairPin" inputmode="numeric" type="password" autocomplete="off" maxlength="8" placeholder="查看电脑窗口"></label>
+<p id="pairInfo" role="status"></p>
+<div class="row"><button type="button" onclick="later()">稍后</button><button class="main" type="submit">配对并记住</button></div>
+</form></dialog>
 <dialog id="review"><div class="row"><h3>疑似行人抓拍</h3><button class="x" onclick="$('review').close()">×</button></div><div id="hist"></div><img id="image"><div class="row"><button class="main" onclick="storeShot($('image').src)">保存到相册</button></div></dialog>
 <script>
 const $=id=>document.getElementById(id),dirs=['前','后','左','右'],kinds=['固定物','疑似人','疑似车'],cols=['#4caf50','#ff9800','#c477de'],cyan='#00e5ff',amber='#ffab42',dark='#07131f',mut='#91abc1',white='#edf6fc';
-let scene=0,base=1,dir=0,range=12,auto=true,selectedId=-1,frame=null,points=[],people=[],trail=new Map(),events=[],hits=[],demoTimer=0,lastRx=0,reason='手机和电脑连入同一热点，再点右上角连接设备',viewTime='',seen=new Map(),prevCapture=0;
+let scene=0,base=1,dir=0,range=12,auto=true,selectedId=-1,frame=null,points=[],people=[],trail=new Map(),events=[],hits=[],demoTimer=0,lastRx=0,reason='打开手机热点，等待电脑自动连接',viewTime='',seen=new Map(),prevCapture=0;
 const fmt=n=>n.toFixed(1),dist=p=>Math.hypot(p[2],p[3]),clock=()=>new Date().toTimeString().slice(0,8), key=p=>p[0]+'-'+p[1],side=p=>Math.abs(p[2])<.05?'居中':(p[2]<0?'左':'右')+fmt(Math.abs(p[2]))+'m';
+let autoPC=!!window.Monitor,pendingPC='',ignoredPC='';
+function waitingForPC(){
+ autoPC=true;lost('请让电脑连上手机热点，打开电脑转发器')
+}
+function needPair(id,rejected){
+ if(!autoPC||demoTimer)return;
+ if(pendingPC===id && !rejected && $('pairDialog').open)return;
+ if(pendingPC!==id){$('pairPin').value='';$('pairInfo').textContent='';pendingPC=id}
+ if(rejected){$('pairPin').value='';$('pairInfo').textContent='配对码错误，请核对后重试'}
+ $('pcTag').textContent=id.slice(0,8);
+ lost('已发现电脑 · 首次配对后自动重连');
+ if(!document.querySelector('dialog[open]')&&ignoredPC!==id)$('pairDialog').showModal();
+}
+function pairNow(){
+ const code=$('pairPin').value;
+ if(!/^[0-9]{8}$/.test(code)){$('pairInfo').textContent='请填写 8 位数字';return}
+ $('pairInfo').textContent='正在验证，保持电脑转发器打开…';
+ Monitor.pair(pendingPC,code)
+}
+function later(){ignoredPC=pendingPC;$('pairDialog').close()}
+$('pairDialog').oncancel=()=>{ignoredPC=pendingPC};
+function pairedPC(){
+ $('pairDialog').close();$('pairPin').value='';pendingPC=ignoredPC='';$('pairInfo').textContent='';
+ lost('配对成功 · 等待雷达数据')
+}
+function startAuto(forget){
+ if(forget&&!confirm('解除已记住的电脑？再次配对前，请在电脑上点「重置配对」。'))return;
+ reset();autoPC=true;pendingPC=ignoredPC='';base=+$('map').value;dir=0;
+ $('config').close();waitingForPC();Monitor.autoConnect(forget)
+}
 function setup(){
  if(!window.Monitor){demo((scene+1)%4);return}
  $('host').value=$('host').value||(window.Monitor?Monitor.gateway():'');
  $('map').value=String(base); $('message').textContent='只读连接 · 请使用可信热点，数据不经过云端';
  $('config').showModal()
 }
-function reset(){clearInterval(demoTimer);demoTimer=0;seen.clear();events=[];prevCapture=0;auto=true;selectedId=-1;trail.clear();if(window.Monitor)Monitor.disconnect()}
+function reset(){autoPC=false;clearInterval(demoTimer);demoTimer=0;seen.clear();events=[];prevCapture=0;auto=true;selectedId=-1;trail.clear();if(window.Monitor)Monitor.disconnect()}
 function stopAll(){reset();lost('已断开 · 点击重新连接');$('config').close()}
 function connectNow(){
  const ip=$('host').value.trim(),pin=$('pin').value;
@@ -114,7 +155,7 @@ function refresh(){
  $('startDemo').hidden=!!frame;
  $('modes').hidden=!demoTimer;
  inner('modes',['行人移动','空场','多方向','雷达掉线'].map((x,i)=>'<button class="'+(scene===i?'sel':'')+'" onclick="demo('+i+')">'+x+'</button>').join(''));
- inner('connect','<i class="'+(sim?'warn':frame?'ok':'')+'"></i>'+(sim?(demoTimer?'本机模拟 · 非实测':'远端模拟 · 非实测'):frame?'已连接':'连接设备')+(window.Monitor?'　›':''));
+ inner('connect','<i class="'+(sim?'warn':frame?'ok':'')+'"></i>'+(sim?(demoTimer?'本机模拟 · 非实测':'远端模拟 · 非实测'):frame?(autoPC?'已自动连接':'已连接'):(autoPC?'自动连接中':'连接设备'))+(window.Monitor?'　›':''));
  $('title').style.color=people.length?amber:white;
  $('title').textContent=!frame?'等待连接':!n?(frame.ids.length?'通道编号不匹配':'雷达离线'):people.length?'检测到疑似行人 · '+people.length+' 个目标':'在线通道未发现疑似人';
  $('detail').textContent=!frame?reason:!n?(frame.ids.length?'请检查通道编号设置':'未收到完整的目标帧'):people.length?'最近在'+dirs[people[0][0]-base]+'雷达　'+side(people[0])+'　纵向 '+fmt(people[0][3])+'m':'共 '+points.length+' 个目标 · '+(n<4?'部分通道离线':'四路在线');

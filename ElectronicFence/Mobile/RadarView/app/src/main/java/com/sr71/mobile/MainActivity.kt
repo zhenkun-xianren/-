@@ -22,6 +22,12 @@ class MainActivity : Activity() {
     private var endpoint = ""
     private var code = ""
     private var foreground = false
+    private var ready = false
+    private var automatic = true
+    @Volatile private var server: ServerSocket? = null
+    @Volatile private var candidate = ""
+    @Volatile private var pairingCode = ""
+    private val readerLock = Any()
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -36,7 +42,14 @@ class MainActivity : Activity() {
             allowContentAccess = false
             blockNetworkLoads = true
         }
+        web.webChromeClient = WebChromeClient()
         web.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String) {
+                if (!ready) {
+                    ready = true
+                    if (foreground && automatic) startAuto()
+                }
+            }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
         }
         web.addJavascriptInterface(Bridge(), "Monitor")
@@ -64,14 +77,27 @@ class MainActivity : Activity() {
                 ?.routes?.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }?.gateway
             return route?.hostAddress ?: prefs.getString("host","").orEmpty()
         }
+        @JavascriptInterface fun autoConnect(forget: Boolean) = runOnUiThread {
+            stopReader()
+            if (forget) prefs.edit().remove("pairedPC").remove("pairToken").apply()
+            automatic = true
+            code = ""
+            candidate = ""
+            pairingCode = ""
+            if (foreground) startAuto()
+        }
+        @JavascriptInterface fun pair(id: String, pin: String) = runOnUiThread {
+            if (automatic && candidate == id && pin.matches(Regex("[0-9]{8}"))) pairingCode = pin
+        }
         @JavascriptInterface fun connect(ip: String, pin: String) = runOnUiThread {
+            automatic = false
             stopReader()
             endpoint = ip
             code = pin
             prefs.edit().putString("host",ip).apply()
             if (foreground) listen()
         }
-        @JavascriptInterface fun disconnect() = runOnUiThread { code = ""; stopReader() }
+        @JavascriptInterface fun disconnect() = runOnUiThread { automatic = false; code = ""; pairingCode = ""; stopReader() }
         @JavascriptInterface fun buzz() {
             getSystemService(Vibrator::class.java).vibrate(VibrationEffect.createOneShot(180, VibrationEffect.DEFAULT_AMPLITUDE))
         }
@@ -98,10 +124,95 @@ class MainActivity : Activity() {
         }
     }
     private fun stopReader() {
-        epoch++
-        val old = socket
-        socket = null
-        if (old != null) thread { runCatching { old.close() } }
+        synchronized(readerLock) {
+            epoch++
+            val old = socket
+            val listener = server
+            socket = null
+            server = null
+            thread {
+                runCatching { listener?.close() }
+                runCatching { old?.close() }
+            }
+        }
+    }
+    private fun readFrames(input: DataInputStream, token: Int) {
+        val reader = FrameReader()
+        while (epoch == token) {
+            val frame = reader.read(input, SystemClock.elapsedRealtime())
+            val packet = frame.asJson()
+            val received = SystemClock.elapsedRealtime()
+            runOnUiThread {
+                if (token == epoch && SystemClock.elapsedRealtime() - received < 500)
+                    web.evaluateJavascript("acceptFrame(" + packet + ")",null)
+            }
+        }
+    }
+    private fun savedPair(): HotspotReceiver.Pairing? {
+        val id = prefs.getString("pairedPC",null) ?: return null
+        val token = prefs.getString("pairToken",null) ?: return null
+        return HotspotReceiver.Pairing(id,Base64.decode(token,Base64.NO_WRAP))
+    }
+    private fun startAuto() {
+        val token = ++epoch
+        fun show(js: String) = runOnUiThread { if (epoch == token) web.evaluateJavascript(js,null) }
+        show("waitingForPC()")
+        thread(isDaemon=true, name="HotspotReceiver") {
+            while (epoch == token) {
+                try {
+                    ServerSocket().use { listener ->
+                        synchronized(readerLock) {
+                            if (token != epoch) return@thread
+                            server = listener
+                        }
+                        listener.reuseAddress = true
+                        listener.bind(InetSocketAddress(HotspotReceiver.PORT),2)
+                        while (epoch == token) {
+                            val incoming = listener.accept()
+                            incoming.use peer@{ s ->
+                                if (!s.localAddress.isSiteLocalAddress || !s.inetAddress.isSiteLocalAddress) return@peer
+                                synchronized(readerLock) {
+                                    if (token != epoch) return@thread
+                                    socket = s
+                                }
+                                try {
+                                    s.soTimeout = 5500
+                                    HotspotReceiver.receive(s,savedPair(),candidate,pairingCode,{ pair ->
+                                        synchronized(readerLock) {
+                                            if (token != epoch) throw IOException("Closed")
+                                            check(prefs.edit().putString("pairedPC",pair.identity)
+                                                .putString("pairToken",Base64.encodeToString(pair.token,Base64.NO_WRAP)).commit())
+                                            pairingCode = ""
+                                        }
+                                    }) { input ->
+                                        show("pairedPC()")
+                                        readFrames(input,token)
+                                    }
+                                } catch (e: HotspotReceiver.NeedPair) {
+                                    synchronized(readerLock) {
+                                        if (token != epoch) return@thread
+                                        if (e.rejected || candidate != e.identity) pairingCode = ""
+                                        candidate = e.identity
+                                    }
+                                    show("needPair('" + e.identity + "'," + e.rejected + ")")
+                                } catch (_: HotspotReceiver.WrongPC) {
+                                    show("lost('电脑标识不匹配 · 如需更换请先解除配对')")
+                                } catch (_: HotspotReceiver.ResetRequired) {
+                                    show("lost('请在电脑点重置配对，再重新配对')")
+                                } catch (_: Exception) {
+                                    show("lost('等待电脑自动重连')")
+                                }
+                            }
+                        }
+                    }
+                } catch (_: Exception) {
+                    if (epoch == token) {
+                        show("lost('自动连接暂不可用 · 正在重试')")
+                        Thread.sleep(1000)
+                    }
+                }
+            }
+        }
     }
     private fun listen() {
         val host = endpoint
@@ -129,15 +240,7 @@ class MainActivity : Activity() {
                             show("lost('连接码错误，请重新连接')")
                             return@thread
                         }
-                        while (epoch == token) {
-                            val frame = reader.read(input, SystemClock.elapsedRealtime())
-                            val packet = frame.asJson()
-                            val received = SystemClock.elapsedRealtime()
-                            runOnUiThread {
-                                if (token == epoch && SystemClock.elapsedRealtime() - received < 500)
-                                    web.evaluateJavascript("acceptFrame(" + packet + ")",null)
-                            }
-                        }
+                        readFrames(input, token)
                     }
                 } catch (_: Exception) {
                     show("lost('连接中断 · 正在重试')")
@@ -149,7 +252,7 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         foreground = true
-        if (code.isNotEmpty()) listen()
+        if (automatic && ready) startAuto() else if (code.isNotEmpty()) listen()
     }
     override fun onStop() {
         foreground = false
