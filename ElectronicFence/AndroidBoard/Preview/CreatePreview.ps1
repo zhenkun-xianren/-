@@ -15,6 +15,8 @@ foreach($name in @('java','res','cpp')){
  $origin="$gitBoard\app\src\main\$name"
  if(!(Test-Path "$main\$name")){Copy-Item -LiteralPath $origin -Destination $main -Recurse}
 }
+Copy-Item "$PSScriptRoot\DistanceInputs.kt" -Destination "$preview\$src\ui\DistanceInputs.kt"
+Copy-Item "$gitBoard\app\src\test\java\com\sr71\radar\control\RadarFixture.kt" -Destination "$preview\$src\control\RadarFixture.kt"
 $uiMain="$preview\$src\MainActivity.kt"
 $uiPanel="$preview\$src\ui\StopPreviewPanel.kt"
 $source=[IO.File]::ReadAllText("$k\MainActivity.kt")
@@ -34,7 +36,14 @@ $launch=@'
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         buildUi()
         tvClock.text = clockFmt.format(Date())
-        tvCanInfo.text = "演示 · 未接硬件"
+        val inputs = com.sr71.radar.ui.DistanceInputs(this, distanceCycles) {
+            renderDistance(simulation = true)
+        }
+        val row = tvRangeInfo.parent as LinearLayout
+        railBtns.forEach { row.removeView(it) }
+        row.addView(inputs)
+        fun syncInputs() = inputs.sync(activeChan.sensorId, activeChan.name, stopPreview.selection)
+        stopPreview.onSelectionChanged = { syncInputs() }
         // Only local channel flags are changed in this preview. Never call toggleRadar or sendFrame.
         switchButtons.forEach { (ch, button) ->
             button.setOnClickListener {
@@ -48,11 +57,11 @@ $launch=@'
                 radar.dirDown = ch == rear
                 updateRangeInfo()
                 refreshChanButtons()
-                radar.invalidate()
+                syncInputs()
             }
         }
-        railBtns.forEach { it.isEnabled = false }
         refreshChanButtons()
+        syncInputs()
     }
 
 '@
@@ -60,13 +69,13 @@ $testSource=$source.Substring(0,$from)+$launch+$source.Substring($to)
 [IO.File]::WriteAllText($uiMain,$testSource,[Text.UTF8Encoding]::new($false))
 if($source.Substring($source.IndexOf('    private fun buildUi()')) -cne $testSource.Substring($testSource.IndexOf('    private fun buildUi()'))){throw 'UI mismatch'}
 if((Get-FileHash "$k\ui\StopPreviewPanel.kt").Hash -ne (Get-FileHash $uiPanel).Hash){throw 'Widget changed'}
-$gradle=[IO.File]::ReadAllText("$gitBoard\app\build.gradle").Replace('applicationId "com.sr71.radar"','applicationId "com.sr71.radar.uipreview"').Replace('versionCode 11','versionCode 13').Replace('versionName "1.5.1"','versionName "1.5.1-preview.3"').Replace('abiFilters "arm64-v8a", "armeabi-v7a"','abiFilters "x86", "arm64-v8a", "armeabi-v7a"')
+$gradle=[IO.File]::ReadAllText("$gitBoard\app\build.gradle").Replace('applicationId "com.sr71.radar.distancebench"','applicationId "com.sr71.radar.uipreview"').Replace('versionCode 12','versionCode 14').Replace('versionName "1.5.1-distance.1"','versionName "1.5.1-preview.4"').Replace('abiFilters "arm64-v8a", "armeabi-v7a"','abiFilters "x86", "arm64-v8a", "armeabi-v7a"')
 if (!$gradle.Contains('applicationId "com.sr71.radar.uipreview"')) { throw 'Invalid preview package ID' }
 [IO.File]::WriteAllText("$preview\app\build.gradle",$gradle,[Text.UTF8Encoding]::new($false))
 @'
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission tools:node="removeAll"/>
-    <application android:allowBackup="false" android:label="SR71 界面演示" android:theme="@style/Theme.AppCompat.NoActionBar">
+    <application android:allowBackup="false" android:label="SR71 两级雷达模拟" android:theme="@style/Theme.AppCompat.NoActionBar">
         <activity android:name="com.sr71.radar.MainActivity" android:exported="true" android:screenOrientation="landscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -78,5 +87,5 @@ if (!$gradle.Contains('applicationId "com.sr71.radar.uipreview"')) { throw 'Inva
 '@|Set-Content "$main\AndroidManifest.xml" -Encoding utf8NoBOM
 
 $hud="$preview\$src\ui\RadarHudView.kt"
-[IO.File]::WriteAllText($hud, [IO.File]::ReadAllText($hud).Replace('canvas.drawText("LIVE"', 'canvas.drawText("DEMO"'))
+[IO.File]::WriteAllText($hud, [IO.File]::ReadAllText($hud).Replace('canvas.drawText(if (connected) "LIVE" else "OFFLINE"', 'canvas.drawText("DEMO"'))
 Write-Output "Preview project created at $preview"

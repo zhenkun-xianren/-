@@ -35,6 +35,7 @@ class RadarHudView @JvmOverloads constructor(
     var clusters: List<Sr71Analysis.Cluster> = emptyList()
     var regionState: Sr71Protocol.RegionState? = null
     var softRegions: List<SoftRegionUI> = emptyList()
+    var warningIds: Set<Int> = emptySet()
     var intruderIds: Set<Int> = emptySet()
     var connected = false
     var blink = false
@@ -355,8 +356,14 @@ class RadarHudView @JvmOverloads constructor(
         canvas.drawCircle(m + 14f, m + 14f, 5f, fill)
         monoP.color = HudStyle.NEON; monoP.textSize = 20f
         monoP.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-        canvas.drawText("LIVE", m + 26f, m + 20f, monoP)
+        canvas.drawText(if (connected) "LIVE" else "OFFLINE", m + 26f, m + 20f, monoP)
         monoP.typeface = Typeface.MONOSPACE
+
+        // Distance guides are fixed in metres at every zoom and for either sensor orientation.
+        if (connected) {
+            drawThreshold(canvas, arcStart, s * 5f, HudStyle.AMBER, "5 m  一级")
+            drawThreshold(canvas, arcStart, s * 3f, HudStyle.DANGER, "3 m  二级")
+        }
 
         // ---- 机车图标（原点；后雷达模式翻转 180°） ----
         if (dirDown) {
@@ -387,8 +394,8 @@ class RadarHudView @JvmOverloads constructor(
         drawTargets(canvas, s, vr.toDouble())
 
         // ---- 入侵红色告警边框 ----
-        if (intruderIds.isNotEmpty()) {
-            stroke.color = HudStyle.withAlpha(HudStyle.DANGER, 140)
+        if (intruderIds.isNotEmpty() || warningIds.isNotEmpty()) {
+            stroke.color = HudStyle.withAlpha(if (intruderIds.isNotEmpty()) HudStyle.DANGER else HudStyle.AMBER, 140)
             stroke.strokeWidth = 5f; stroke.pathEffect = null
             canvas.drawRect(3f, 3f, w - 3f, h - 3f, stroke)
         }
@@ -405,6 +412,21 @@ class RadarHudView @JvmOverloads constructor(
             HudStyle.drawCentered(canvas, cx, h / 2f, hint, txtP)
         }
         canvasRef = null
+    }
+
+    private val thresholdDash = DashPathEffect(floatArrayOf(7f, 5f), 0f)
+    private fun drawThreshold(canvas: Canvas, angle: Float, radius: Float, color: Int, label: String) {
+        tmpRect.set(cx - radius, cy - radius, cx + radius, cy + radius)
+        stroke.strokeWidth = 1.8f
+        stroke.pathEffect = thresholdDash
+        stroke.color = HudStyle.withAlpha(color, 205)
+        arcQt(tmpRect, angle, 120f, false, stroke)
+        stroke.pathEffect = null
+        val anchor = pt(-60.0, radius)
+        txtP.color = color
+        txtP.textSize = 15f
+        val width = txtP.measureText(label)
+        canvas.drawText(label, anchor.x - width - 10f, anchor.y + 5f, txtP)
     }
 
     private fun drawVehicle(canvas: Canvas) {
@@ -615,6 +637,7 @@ class RadarHudView @JvmOverloads constructor(
             val (label, spd) = labels[t.objId] ?: (Sr71Analysis.LABEL_UNKNOWN to 0.0)
             val isIntr = intruderIds.contains(t.objId)
             val col = if (isIntr) HudStyle.DANGER
+                      else if (t.objId in warningIds) HudStyle.AMBER
                       else (HudStyle.LABEL_COLORS[label] ?: 0xFFFFFF)
             val r = if (isIntr) 10f else 7f
             // 辉光（P1：纯色双层圆替代每帧新建 RadialGradient，效果等效且零分配）

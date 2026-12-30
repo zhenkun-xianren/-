@@ -15,13 +15,15 @@ class AlarmLog(dir: File) {
 
     companion object {
         fun levelName(level: Int) = when (level) {
-            1 -> "提醒"
-            2 -> "碰撞报警"
-            3 -> "紧急制动"
+            1 -> "一级提醒 · 仅报警"
+            2 -> "二级提醒 · 报警和制动请求"
+            -1 -> "未监测或数据不全"
             else -> "无"
         }
 
         fun eventName(old: Int, new: Int): String = when {
+            new < 0 -> "监测中断"
+            old < 0 -> "监测开始"
             old == 0 && new > 0 -> "报警开始"
             new == 0 -> "报警解除"
             new > old -> "报警升级"

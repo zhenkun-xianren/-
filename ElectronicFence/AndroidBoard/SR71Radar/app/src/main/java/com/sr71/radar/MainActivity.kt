@@ -2,12 +2,12 @@ package com.sr71.radar
 
 import com.sr71.radar.ai.AiEngine
 import com.sr71.radar.ai.AiNames
-import com.sr71.radar.communication.BoardMaster
-import com.sr71.radar.communication.ModbusSlave
-import com.sr71.radar.communication.PpiMaster
 import com.sr71.radar.communication.RadarMirror
 import com.sr71.radar.config.AppConfig
 import com.sr71.radar.control.Sr71Analysis
+import com.sr71.radar.control.RadarAlert
+import com.sr71.radar.control.RadarCycles
+import com.sr71.radar.control.RadarDistancePolicy
 import com.sr71.radar.data.AlarmLog
 import com.sr71.radar.data.RtpRecorder
 import com.sr71.radar.data.UsbExporter
@@ -58,22 +58,17 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
-import kotlin.math.min
 
 /**
  * 矿用机车避障视频系统 — 安卓工业平板版（RK3568 · SocketCAN）
  * ===============================================================
  * 四雷达（前 ID=1 / 后 ID=2 / 左 ID=3 / 右 ID=4）+ 双海康 RTSP 视频。
- * 雷达开关 = 0x200 OutputType（0=none 停发目标 / 1=Objects），不写 NVM。
+ * 雷达开关仅决定该方向是否参与本机判断。测试包不写 CAN 或 485。
  * 前/左/右雷达扇形朝上，后雷达扇形朝下（dirDown 翻转绘制）。
  */
 class MainActivity : AppCompatActivity() {
 
     companion object {
-        /** CAN 看门狗熔断：连续重启 N 次仍无数据＝真断线，暂停自动恢复 10 分钟 */
-        private const val CAN_RESTART_GIVEUP = 5
-        private const val CAN_SUSPEND_MS = 10 * 60_000L
-
         /** 射线法判断点 (lo, la) 是否在多边形内 */
         fun pointInPoly(lo: Double, la: Double, poly: List<Pair<Double, Double>>): Boolean {
             val x = la; val y = lo
@@ -92,30 +87,18 @@ class MainActivity : AppCompatActivity() {
 
     // ================= 四雷达通道 =================
 
-    private data class SoftRegion(
-        val pts: List<Pair<Double, Double>>,
-        var action: String,
-        var intruders: List<Sr71Protocol.RadarTarget> = emptyList(),
-    )
-
     /** 每台雷达一套独立状态 */
     private class RadarChannel(val sensorId: Int, val name: String) {
-        var enabled = true                 // 输出开关（0x200 OutputType）
+        @Volatile var enabled = true       // 本机距离判断开关，无 CAN 写入
         @Volatile var versionText = ""
         @Volatile var radarState: Sr71Protocol.RadarState? = null
         @Volatile var regionState: Sr71Protocol.RegionState? = null
         @Volatile var frameCount = 0L
         @Volatile var measCount = -1
         @Volatile var lastFrameTs = 0L
-        @Volatile var lastProcessTs = 0L   // 跟踪/聚类限流（10Hz）
-        val curTargets = mutableListOf<Sr71Protocol.RadarTarget>()
         @Volatile var snapTargets: List<Sr71Protocol.RadarTarget> = emptyList()
-        val tracker = Sr71Analysis.TargetTracker()
         @Volatile var labels: Map<Int, Pair<String, Double>> = emptyMap()
         @Volatile var clusters: List<Sr71Analysis.Cluster> = emptyList()
-        val softRegions = mutableListOf<SoftRegion>()
-        var hwIntruders: List<Sr71Protocol.RadarTarget> = emptyList()
-        var regionAppliedSeq = -1          // 默认区域是否已下发
         fun alive(now: Long) = now - lastFrameTs <= 2500
     }
 
@@ -125,6 +108,7 @@ class MainActivity : AppCompatActivity() {
     private val right = RadarChannel(4, "右雷达")
     private val channels = listOf(front, rear, left, right)
     private val chanMap = channels.associateBy { it.sensorId }
+    private val distanceCycles = RadarCycles()
     private var activeChan = front         // 启动默认显示前雷达（ID=1）
     private val bootTs = System.currentTimeMillis()  // 启动时间戳（自动切换宽限用）
     private var inactiveSince = 0L         // 当前通道连续无数据起始（0=有数据）
@@ -154,6 +138,7 @@ class MainActivity : AppCompatActivity() {
     private val switchButtons = mutableMapOf<RadarChannel, Button>()
     private val stopPreview by lazy {
         StopPreviewPanel(this) { state ->
+            distanceCycles.select(state.enabledRadarIds)
             switchButtons.forEach { (ch, button) ->
                 button.contentDescription = state.describeOutput(ch.sensorId, ch.name)
             }
@@ -165,19 +150,12 @@ class MainActivity : AppCompatActivity() {
     private var stRegion: TextView? = null
     private var stCount: TextView? = null
     private var table: TableLayout? = null
-    private var regionRows: LinearLayout? = null
     private var logTxt: TextView? = null
-    private var etRegionId: EditText? = null
-    private var etMaxOut: EditText? = null
-    private var etP1Long: EditText? = null
-    private var etP1Lat: EditText? = null
-    private var etP2Long: EditText? = null
-    private var etP2Lat: EditText? = null
     private lateinit var rangeBtns: List<Button>
     private lateinit var railBtns: List<Button>
 
     private val railKeys = listOf("status", "region", "target", "log", "setting")
-    private val railNames = listOf("状态", "区域", "目标", "日志", "设置")
+    private val railNames = listOf("状态", "分级", "目标", "日志", "设置")
     private var curPanel: String? = null
 
     // ---------- CAN ----------
@@ -185,26 +163,11 @@ class MainActivity : AppCompatActivity() {
     private var canFd = -1
     private val running = AtomicBoolean(false)
     private var rxThread: Thread? = null
-    private var canWatchdog: Thread? = null
-    @Volatile private var lastCanRestart = 0L
-    // P1 熔断计数：收到任一雷达帧即归零（canRestartStreak=0 表示总线活着）
-    @Volatile private var canRestartStreak = 0
-    @Volatile private var canSuspendUntil = 0L
-    @Volatile private var connected = false
-    @Volatile private var connectTs = 0L
 
     // ---------- 报警状态 ----------
-    private var alarmLevel = 0
-    private var ppi: PpiMaster? = null
-    private var modbus: ModbusSlave? = null
-    private var board: BoardMaster? = null
-    // 四路独立报警等级（PPI／Modbus 用；声音由外置语音模块发出）
-    private val radarLevels = channels.associate { it.sensorId to 0 }.toMutableMap()
-    private var flash = false
-    private var flashN = 0
+    private var alarmLevel = -1
     private var blink = false
     private var blinkN = 0
-    private var lastMeasShown = -1
 
     // ---------- AI 视觉检测 ----------
     @Volatile private var aiEngine: AiEngine? = null
@@ -213,10 +176,6 @@ class MainActivity : AppCompatActivity() {
     private val aiPrefs by lazy {
         getSharedPreferences("ai_cfg", Context.MODE_PRIVATE)
     }
-    // 雷达侧报警快照（meas 更新时重算），与 AI 报警每 tick 合并
-    private var radarLevel = 0
-    private var radarParts: List<String> = emptyList()
-    private var radarNearest = Double.MAX_VALUE
     private var tvAiStatus: TextView? = null
     private lateinit var btnAiF: Button
     private lateinit var btnAiR: Button
@@ -262,44 +221,7 @@ class MainActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         buildUi()
-        // 485 口仲裁：同一串口按 PPI（西门子 PLC）＞采集板＞对外 Modbus 排序。
-        val ppiBlocksBoard = AppConfig.ppiEnable && AppConfig.boardEnable &&
-                AppConfig.ppiDev == AppConfig.boardDev
-        val ppiBlocksSlave = AppConfig.ppiEnable && AppConfig.modbusEnable &&
-                AppConfig.ppiDev == AppConfig.modbusDev
-        val boardBlocksSlave = AppConfig.boardEnable && !ppiBlocksBoard &&
-                AppConfig.modbusEnable && AppConfig.modbusDev == AppConfig.boardDev
-        if (AppConfig.ppiEnable) {
-            ppi = PpiMaster(
-                AppConfig.ppiDev, AppConfig.ppiAddr, AppConfig.ppiMasterAddr,
-            ) { logRaw(it) }.also { it.start() }
-            logRaw("PLC 位映射：普通报警 M0.0/M0.1=1；制动 M0.0～M0.3=1；解除全部清零")
-        }
-        if (AppConfig.boardEnable) {
-            if (ppiBlocksBoard) {
-                logRaw("! ${AppConfig.boardDev} 已由西门子 PPI 占用，采集板主站自动停用")
-            } else {
-                board = BoardMaster(
-                    AppConfig.boardDev, AppConfig.boardAddr,
-                    AppConfig.modbusBaud, AppConfig.boardPollMs,
-                    onLog = { logRaw(it) },
-                    onInputEdge = { idx, on ->
-                        logRaw(if (on) "◆ 采集板输入 IN$idx 有效" else "◇ 采集板输入 IN$idx 解除")
-                    },
-                    onOnline = { on ->
-                        logRaw(if (on) "√ 采集板在线" else "× 采集板离线")
-                    },
-                ).also { it.start() }
-            }
-        }
-        if (AppConfig.modbusEnable) {
-            if (ppiBlocksSlave || boardBlocksSlave) {
-                logRaw("! ${AppConfig.modbusDev} 已由其他 485 主站占用，对外 Modbus 从站自动停用")
-            } else {
-                modbus = ModbusSlave(AppConfig.modbusDev, AppConfig.modbusAddr) { logRaw(it) }
-                    .also { it.start() }
-            }
-        }
+        logRaw("雷达两级测试 · 仅显示请求 · 不启动 PLC、采集板和 Modbus 输出")
         handler.post(tickRunnable)
         // AI 视觉：读取配置 → 后台加载模型 → 启动检测线程
         loadAiCfg()
@@ -323,7 +245,7 @@ class MainActivity : AppCompatActivity() {
             isDaemon = true
             start()
         }
-        if (AppConfig.canIface.isNotBlank()) Thread { if (bringUpCan()) openCan() }.start()
+        if (AppConfig.canIface.isNotBlank()) Thread { openCan() }.start()
         // 双路录像 + U 盘自动导出
         // 启动先修复上次异常退出留下的坏段（断电/强杀无 moov），再开始录像
         Thread { RtpRecorder.repairOrphans(recDir) { logRaw(it) } }.start()
@@ -347,9 +269,6 @@ class MainActivity : AppCompatActivity() {
         aiThread?.join(1000)
         aiEngine?.close()
         handler.removeCallbacks(tickRunnable)
-        ppi?.stop()
-        modbus?.stop()
-        board?.stop()
         recFront.stop()
         recRear.stop()
         usbExporter?.stop()
@@ -582,7 +501,7 @@ class MainActivity : AppCompatActivity() {
         topBar.addView(leftBlock, llp)
 
         val title = TextView(this)
-        title.text = "矿用机车避障视频系统"
+        title.text = "机车雷达分级测试"
         title.setTextColor(HudStyle.TXT); title.textSize = 22f
         title.typeface = Typeface.DEFAULT_BOLD
         title.letterSpacing = 0.12f
@@ -610,7 +529,8 @@ class MainActivity : AppCompatActivity() {
                 radar.viewRange = r
                 prox.viewRange = r
                 btns.forEachIndexed { j, bb -> setBtnActive(bb, j == i) }
-                updateRangeInfo()
+                radar.invalidate()
+                prox.invalidate()
             }
             btns.add(b)
         }
@@ -799,7 +719,7 @@ class MainActivity : AppCompatActivity() {
             showButtons[ch] = b
         }
         val labSwitch = TextView(this)
-        labSwitch.text = "输出"
+        labSwitch.text = "检测"
         labSwitch.setTextColor(HudStyle.TXT_DIM); labSwitch.textSize = 12f
         labSwitch.setPadding(12, 0, 0, 0)
         controlRow.addView(labSwitch)
@@ -853,9 +773,9 @@ class MainActivity : AppCompatActivity() {
         functionRow.orientation = LinearLayout.HORIZONTAL
         functionRow.gravity = Gravity.CENTER_VERTICAL
         tvRangeInfo = TextView(this)
-        tvRangeInfo.textSize = 12f
-        tvRangeInfo.typeface = Typeface.MONOSPACE
-        tvRangeInfo.setTextColor(HudStyle.blend(HudStyle.ACCENT, HudStyle.BG, 0.35f))
+        tvRangeInfo.tag = "distance-result"
+        tvRangeInfo.textSize = 16f
+        tvRangeInfo.typeface = Typeface.DEFAULT_BOLD
         functionRow.addView(tvRangeInfo)
         functionRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         val railList = mutableListOf<Button>()
@@ -935,7 +855,6 @@ class MainActivity : AppCompatActivity() {
 
         setContentView(rootFrame)
 
-        radar.onRegionDrawn = { pts -> onRegionDrawn(pts) }
         radar.onDrawModeChanged = { mode ->
             polyBar.visibility = if (mode == "poly") View.VISIBLE else View.GONE
             btnPolyDone.isEnabled = radar.canFinishPoly()
@@ -965,27 +884,20 @@ class MainActivity : AppCompatActivity() {
         rightCol.addView(p, if (p == videoFront) 0 else 2, lp)
     }
 
-    // ---------- 雷达显示切换 / 输出开关 ----------
+    // ---------- 雷达显示切换 / 参与判断开关 ----------
 
     private fun showChannel(ch: RadarChannel) {
         activeChan = ch
         radar.dirDown = (ch == rear)
-        lastMeasShown = -1
         refreshChanButtons()
         updateRangeInfo()
-        if (curPanel == "region") rebuildRegionRows()
         logRaw("· 显示切换到 ${ch.name}（ID=${ch.sensorId}）")
     }
 
     private fun toggleRadar(ch: RadarChannel) {
         ch.enabled = !ch.enabled
-        // 0x200 OutputType：开=Objects(1)，关=none(0)，不写 NVM
-        sendFrame(Sr71Protocol.msgId(Sr71Protocol.MSG_RADAR_CFG, ch.sensorId),
-                  Sr71Protocol.buildOutputSwitch(ch.enabled))
         if (!ch.enabled) {
             ch.snapTargets = emptyList()
-            ch.hwIntruders = emptyList()
-            ch.softRegions.forEach { it.intruders = emptyList() }
             if (ch == activeChan) {
                 radar.targets = emptyList()
                 radar.intruderIds = emptySet()
@@ -994,7 +906,7 @@ class MainActivity : AppCompatActivity() {
                 radar.invalidate()
             }
         }
-        logRaw("· ${ch.name}（ID=${ch.sensorId}）输出已${if (ch.enabled) "打开" else "关闭"}")
+        logRaw("· ${ch.name}（ID=${ch.sensorId}）检测已${if (ch.enabled) "打开" else "关闭"}")
         if (ch.enabled && !activeChan.alive(System.currentTimeMillis())) {
             showChannel(ch)   // 刚打开的自动切过去显示
         }
@@ -1062,9 +974,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun railTitles(i: Int): String {
-        val base = listOf("▍ 系统状态", "▍ 软件报警区域（最多 3 个）", "▍ 目标列表",
-                          "▍ 收发日志", "▍ 碰撞检测区域设置（雷达内置）")[i]
-        return if (i == 1 || i == 2 || i == 4)
+        val base = listOf("▍ 系统状态", "▍ 雷达两级提醒", "▍ 目标列表",
+                          "▍ 收发日志", "▍ 显示与录像设置")[i]
+        return if (i == 2)
             "$base　—　当前：${activeChan.name}（ID=${activeChan.sensorId}）" else base
     }
 
@@ -1091,59 +1003,9 @@ class MainActivity : AppCompatActivity() {
             c.addView(r4)
             if (ch == activeChan) { stConn = v1; stFw = v2; stCount = null; stCfg = null; stRegion = v4 }
         }
-        // ---- 485 西门子 S7-200 PPI 状态 ----
-        ppi?.let { pp ->
-            val pt = TextView(this)
-            pt.text = "▍ 485 西门子 PLC（PPI）"
-            pt.setTextColor(HudStyle.ACCENT); pt.textSize = 14f
-            pt.typeface = Typeface.DEFAULT_BOLD
-            pt.setPadding(0, 10, 0, 4)
-            c.addView(pt)
-            val (pr1, pv1) = statusRow("连接 / 参数")
-            pv1.text = (if (pp.online) "在线" else "离线 / 重连中") +
-                    "（站 ${AppConfig.ppiAddr}，9600 8E1）"
-            pv1.setTextColor(if (pp.online) HudStyle.NEON else HudStyle.TXT_DIM)
-            c.addView(pr1)
-            val (pr2, pv2) = statusRow("M0.0 / M0.1 / M0.2 / M0.3")
-            pv2.text = if (pp.confirmedMask >= 0)
-                (0 until 4).joinToString(" / ") { i -> "${(pp.confirmedMask ushr i) and 1}" }
-            else "待确认"
-            c.addView(pr2)
-            val (pr3, pv3) = statusRow("写入 成功/失败")
-            pv3.text = "${pp.writeOkCount} / ${pp.writeErrCount}"
-            c.addView(pr3)
-        }
-        // ---- 485 采集板状态 ----
-        board?.let { bd ->
-            val bt = TextView(this)
-            bt.text = "▍ 485 采集板（继电器 / 开关量）"
-            bt.setTextColor(HudStyle.ACCENT); bt.textSize = 14f
-            bt.typeface = Typeface.DEFAULT_BOLD
-            bt.setPadding(0, 10, 0, 4)
-            c.addView(bt)
-            val (br1, bv1) = statusRow("连接 / 地址")
-            bv1.text = if (bd.online) "在线（地址 ${AppConfig.boardAddr}）" else "离线 / 未接线"
-            bv1.setTextColor(if (bd.online) HudStyle.NEON else HudStyle.TXT_DIM)
-            c.addView(br1)
-            val (br2, bv2) = statusRow("输入 IN1-IN6")
-            bv2.text = (0 until 6).joinToString(" ") { i ->
-                if ((bd.inputMask ushr i) and 1 == 1) "IN${i + 1}■" else "IN${i + 1}□"
-            }
-            c.addView(br2)
-            val (br3, bv3) = statusRow("继电器 K1-K4")
-            bv3.text = (0 until 4).joinToString(" ") { i ->
-                if ((bd.relayMask ushr i) and 1 == 1) "K${i + 1}●" else "K${i + 1}○"
-            }
-            c.addView(br3)
-            val (br4, bv4) = statusRow("固件 / 运行 / 拨码")
-            bv4.text = if (bd.online)
-                "V${bd.fwVersion shr 8}.${bd.fwVersion and 0xFF} / ${bd.uptimeS}s / ${bd.dipValue}"
-            else "—"
-            c.addView(br4)
-            val (br5, bv5) = statusRow("轮询 成功/失败")
-            bv5.text = "${bd.pollOkCount} / ${bd.pollErrCount}"
-            c.addView(br5)
-        }
+        val (line, detail) = statusRow("雷达分级测试")
+        detail.text = "≤5 m 报警，≤3 m 加制动请求 · 无硬件输出"
+        c.addView(line)
         val div = View(this)
         div.setBackgroundColor(HudStyle.PANEL_EDGE)
         c.addView(div, LinearLayout.LayoutParams(
@@ -1178,7 +1040,7 @@ class MainActivity : AppCompatActivity() {
     private fun chanConnText(ch: RadarChannel): String {
         val a = ch.alive(System.currentTimeMillis())
         return when {
-            !ch.enabled -> "输出已关闭"
+            !ch.enabled -> "检测已关闭"
             a -> "数据接收中"
             else -> "无数据（检查接线）"
         }
@@ -1194,30 +1056,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun fillRegions(c: LinearLayout) {
-        val row = LinearLayout(this)
-        row.orientation = LinearLayout.HORIZONTAL
-        val btnR = styleBtn(Button(this))
-        btnR.text = "＋ 画矩形区域"
-        btnR.setOnClickListener { closePanel(); radar.startDraw("rect") }
-        val btnP = styleBtn(Button(this))
-        btnP.text = "＋ 画多边形/梯形"
-        btnP.setOnClickListener { closePanel(); radar.startDraw("poly") }
-        row.addView(btnR, LinearLayout.LayoutParams(0,
-            ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also { it.setMargins(0, 0, 4, 0) })
-        row.addView(btnP, LinearLayout.LayoutParams(0,
-            ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also { it.setMargins(4, 0, 0, 0) })
-        c.addView(row)
-        val hint = TextView(this)
-        hint.text = "区域画在当前显示的雷达（${activeChan.name}）上；四台雷达各有独立区域。\n" +
-                    "动作循环切换：提醒（只记录）→ 报警（声光）→ 制动（最高级）。"
-        hint.setTextColor(HudStyle.TXT_DIM); hint.textSize = 11f
-        hint.setPadding(0, 8, 0, 4)
-        c.addView(hint)
-        val rr = LinearLayout(this)
-        rr.orientation = LinearLayout.VERTICAL
-        regionRows = rr
-        c.addView(rr)
-        rebuildRegionRows()
+        fun rule(line: String, color: Int) {
+            c.addView(TextView(this).apply {
+                text = line
+                textSize = 16f
+                setTextColor(color)
+                setPadding(8, 12, 8, 12)
+            })
+        }
+        rule("一级提醒   3 m < 距离 ≤ 5 m\n报警器开，不请求制动", HudStyle.AMBER)
+        rule("二级提醒   距离 ≤ 3 m\n报警器开，同时请求制动", HudStyle.DANGER)
+        rule("按各雷达到目标的直线距离判断。多路同时命中取最高级。", HudStyle.TXT)
+        rule("仅计算已启用方向和类别。疑似人由雷达运动特征估算。摄像头和区域设置不参与分级。", HudStyle.TXT)
+        rule("当前为测试包。电压仅为车辆端模拟参考，未向 PLC 或继电器写入。", HudStyle.TXT_DIM)
     }
 
     private fun fillTargets(c: LinearLayout) {
@@ -1252,58 +1103,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun fillSettings(c: LinearLayout) {
-        val who = TextView(this)
-        who.text = "配置对象：${activeChan.name}（ID=${activeChan.sensorId}）　" +
-                   "（点左下角“前/后/左/右”切换显示后再配置另一台）"
-        who.setTextColor(HudStyle.AMBER); who.textSize = 12f
-        who.setPadding(0, 0, 0, 8)
-        c.addView(who)
-        fun grid2(name1: String, def1: String, name2: String, def2: String,
-                  e1: (EditText) -> Unit, e2: (EditText) -> Unit) {
-            val row = LinearLayout(this)
-            row.orientation = LinearLayout.HORIZONTAL
-            row.gravity = Gravity.CENTER_VERTICAL
-            row.setPadding(0, 4, 0, 4)
-            for (k in 0..1) {
-                val spec = if (k == 0) name1 to def1 else name2 to def2
-                val n = TextView(this)
-                n.text = spec.first; n.setTextColor(HudStyle.TXT_DIM); n.textSize = 12f
-                row.addView(n, LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f))
-                val et = styleEdit(EditText(this))
-                et.setText(spec.second)
-                row.addView(et, LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, 1.6f))
-                if (k == 0) e1(et) else e2(et)
-            }
-            c.addView(row)
-        }
-        grid2("区域ID", "0", "最大目标数", "5", { etRegionId = it }, { etMaxOut = it })
-        grid2("右后(P1)纵m", "1.0", "右后(P1)横m", "2.0", { etP1Long = it }, { etP1Lat = it })
-        grid2("左前(P2)纵m", "6.0", "左前(P2)横m", "-2.0", { etP2Long = it }, { etP2Lat = it })
-        val note = TextView(this)
-        note.text = "※需满足 右后纵<左前纵 且 右后横>左前横\n" +
-                    "坐标对应雷达图上“左前/右前/左后/右后”四个角标注。"
-        note.setTextColor(HudStyle.TXT_DIM); note.textSize = 11f
-        note.setPadding(0, 6, 0, 6)
-        c.addView(note)
-        val row = LinearLayout(this)
-        row.orientation = LinearLayout.HORIZONTAL
-        val labels = listOf("激活区域", "取消区域", "区域外也显示", "仅区域内")
-        val acts: List<() -> Unit> = listOf(
-            { applyRegion() }, { cancelRegion() },
-            { regionFilter(true) }, { regionFilter(false) })
-        labels.forEachIndexed { i, s ->
-            val b = styleBtn(Button(this))
-            b.text = s; b.textSize = 11f
-            b.setOnClickListener { acts[i]() }
-            row.addView(b, LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also {
-                it.setMargins(if (i == 0) 0 else 4, 4, 0, 0)
-            })
-        }
-        c.addView(row)
-
         // ---------- AI 视觉检测 ----------
         val divAi = View(this)
         divAi.setBackgroundColor(HudStyle.PANEL_EDGE)
@@ -1312,7 +1111,7 @@ class MainActivity : AppCompatActivity() {
             it.setMargins(0, 16, 0, 10)
         })
         val tAi = TextView(this)
-        tAi.text = "▍ AI 视觉检测（人员 / 轨道 / 异物）"
+        tAi.text = "▍ AI 画面标注（不参与报警）"
         tAi.setTextColor(HudStyle.ACCENT); tAi.textSize = 14f
         tAi.typeface = Typeface.DEFAULT_BOLD
         c.addView(tAi)
@@ -1611,60 +1410,14 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) { false }
     }
 
-    private fun bringUpCan(): Boolean {
-        runRoot("ip link set ${AppConfig.canIface} down")
-        val ok = runRoot("ip link set ${AppConfig.canIface} type can bitrate ${AppConfig.canBitrate}")
-        runRoot("ip link set up ${AppConfig.canIface}")
-        return ok
-    }
-
     private fun openCan() {
         canFd = socketCan.socketcanOpen(AppConfig.canIface)
         if (canFd < 0) {
             logRaw("× 打开 ${AppConfig.canIface} 失败（fd=$canFd）")
             return
         }
-        connected = true
-        connectTs = System.currentTimeMillis()
         logRaw("√ ${AppConfig.canIface} 已打开（${AppConfig.canBitrate / 1000}K），前/后/左/右 ID=1/2/3/4，接收中...")
         startRx()
-        startCanWatchdog()
-    }
-
-    // CAN 总线看门狗：控制器偶发静默（rockchip_canfd bus-off 后不收帧），
-    // 应用层检测到 4s 无任何雷达帧且至少一路雷达处于开启状态时，自动 down/up 恢复。
-    // socket 绑的是接口索引，down/up 不影响已打开的 fd（已实测验证）。
-    private fun startCanWatchdog() {
-        if (canWatchdog?.isAlive == true) return
-        canWatchdog = Thread {
-            while (running.get()) {
-                try {
-                    Thread.sleep(2000)
-                    val now = System.currentTimeMillis()
-                    val last = channels.maxOf { it.lastFrameTs }
-                    val expecting = channels.any { it.enabled }
-                    if (expecting && last > 0 && now - last > 4000 &&
-                        now - connectTs > 6000 && now - lastCanRestart > 15000) {
-                        if (now < canSuspendUntil) continue
-                        lastCanRestart = now
-                        canRestartStreak++
-                        if (canRestartStreak >= CAN_RESTART_GIVEUP) {
-                            canSuspendUntil = now + CAN_SUSPEND_MS
-                            canRestartStreak = 0
-                            logRaw("⚠ CAN 连续 ${CAN_RESTART_GIVEUP} 次重启仍无数据，判定总线真断线，" +
-                                   "暂停自动恢复 ${CAN_SUSPEND_MS / 60000} 分钟（检查接线/供电/终端电阻）")
-                            continue
-                        }
-                        logRaw("⚠ CAN 总线静默 ${(now - last) / 1000}s，自动重启 ${AppConfig.canIface}（第 $canRestartStreak 次）…")
-                        runRoot("ip link set ${AppConfig.canIface} down")
-                        Thread.sleep(300)
-                        runRoot("ip link set ${AppConfig.canIface} type can bitrate ${AppConfig.canBitrate}")
-                        runRoot("ip link set ${AppConfig.canIface} up")
-                        logRaw("√ ${AppConfig.canIface} 已重启，等待数据…")
-                    }
-                } catch (_: Exception) { }
-            }
-        }.also { it.isDaemon = true; it.start() }
     }
 
     private fun startRx() {
@@ -1676,7 +1429,7 @@ class MainActivity : AppCompatActivity() {
                     if (ret.isEmpty()) continue
                     handleFrame(ret)
                 } catch (e: Exception) {
-                    // 接收异常不退出线程，靠看门狗标记断线
+                    // 无新数据时由完整周期的时效检查标记缺失
                 }
             }
         }.also { it.start() }
@@ -1716,6 +1469,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleFrame(ret: LongArray) {
+        if (ret.size < 12 || ret[1] != 0L || ret[2] != 0L || ret[0] !in 0L..0x7ffL) return
         val id = ret[0].toInt()
         val len = ret[3].toInt()
         if (len != 8) return
@@ -1727,27 +1481,10 @@ class MainActivity : AppCompatActivity() {
         }
         ch.frameCount++
         ch.lastFrameTs = System.currentTimeMillis()
-        // P1 熔断复位：收到帧说明总线活着，重置看门狗重启计数
-        canRestartStreak = 0
-        canSuspendUntil = 0
 
         when (type) {
-            "OBJ_STATUS" -> {
-                ch.measCount = Sr71Protocol.parseObjStatus(data).measCount
-                if (ch.curTargets.isNotEmpty()) {
-                    val snapshot = ch.curTargets.toList()
-                    ch.snapTargets = snapshot
-                    val now2 = System.currentTimeMillis()
-                    // 目标跟踪/聚类是分配大户，限 10Hz 减轻 GC（点显示仍 53Hz）
-                    if (now2 - ch.lastProcessTs >= 100) {
-                        ch.lastProcessTs = now2
-                        ch.labels = ch.tracker.update(snapshot)
-                        ch.clusters = Sr71Analysis.clusterTargets(snapshot)
-                    }
-                }
-                ch.curTargets.clear()
-            }
-            "OBJ_GENERAL" -> ch.curTargets.add(Sr71Protocol.parseObjGeneral(data))
+            "OBJ_STATUS", "OBJ_GENERAL" ->
+                distanceCycles.receive(id, data, android.os.SystemClock.elapsedRealtime())
             "HEARTBEAT" -> {
                 val v = Sr71Protocol.parseHeartbeat(data)
                 ch.versionText = "V${v.first}.${v.second}.${v.third}"
@@ -1769,138 +1506,105 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ================= 配置下发 =================
-
-    private fun sendFrame(id: Int, data: ByteArray): Boolean {
-        if (canFd < 0) {
-            Toast.makeText(this, "CAN 未打开", Toast.LENGTH_SHORT).show()
-            return false
+    // Only complete SR71 cycles enter this path. Cameras and drawn zones are display-only.
+    private fun renderDistance(simulation: Boolean) {
+        val selection = stopPreview.selection
+        val samples = distanceCycles.snapshot()
+        val time = android.os.SystemClock.elapsedRealtime()
+        val result = RadarDistancePolicy.evaluate(samples, selection.enabledRadarIds,
+            selection.detectPerson, selection.detectStationary, time)
+        val alert = result.alert
+        val level = when (alert) {
+            RadarAlert.SECOND -> 2
+            RadarAlert.FIRST -> 1
+            RadarAlert.CLEAR -> 0
+            null -> -1
         }
-        val ret = socketCan.socketcanWrite(canFd, id.toLong(), 0, 0, 8, data)
-        logRaw("[发送 0x${Integer.toHexString(id)}] " +
-               data.joinToString(" ") { "%02X".format(it) } +
-               if (ret > 0) " √" else " ×($ret)")
-        return ret > 0
-    }
-
-    private fun applyRegion() {
-        val ch = activeChan
-        try {
-            val rid = etRegionId?.text.toString().toInt()
-            val maxn = etMaxOut?.text.toString().toInt()
-            val p1l = etP1Long?.text.toString().toDouble()
-            val p1t = etP1Lat?.text.toString().toDouble()
-            val p2l = etP2Long?.text.toString().toDouble()
-            val p2t = etP2Lat?.text.toString().toDouble()
-            if (!(p1l < p2l && p1t > p2t)) {
-                logRaw("× 坐标需满足 P1纵<P2纵 且 P1横>P2横，雷达会拒绝")
-                return
+        val color = when (alert) {
+            RadarAlert.SECOND -> HudStyle.DANGER
+            RadarAlert.FIRST -> HudStyle.AMBER
+            RadarAlert.CLEAR -> HudStyle.NEON
+            null -> HudStyle.TXT_DIM
+        }
+        for (channel in channels) {
+            val id = channel.sensorId
+            val sample = samples[id]?.takeIf { channel.enabled && id !in result.missing }
+            val points = sample?.points.orEmpty()
+            if (channel.snapTargets !== points) {
+                channel.snapTargets = points
+                channel.labels = sample?.labels.orEmpty()
+                channel.clusters = Sr71Analysis.clusterTargets(points)
             }
-            sendFrame(Sr71Protocol.msgId(Sr71Protocol.MSG_REGION_CFG, ch.sensorId),
-                      Sr71Protocol.buildRegionCfg(rid, p1l, p1t, p2l, p2t, maxn))
-        } catch (e: NumberFormatException) {
-            logRaw("× 输入参数格式错误")
-        }
-    }
-
-    /** 各通道上线约 2s 后自动激活默认硬件区域（展览演示） */
-    private fun applyDefaultRegion(ch: RadarChannel) {
-        sendFrame(Sr71Protocol.msgId(Sr71Protocol.MSG_REGION_CFG, ch.sensorId),
-                  Sr71Protocol.buildRegionCfg(0, 1.0, 2.0, 6.0, -2.0, 5))
-    }
-
-    private fun cancelRegion() {
-        val ch = activeChan
-        val rid = etRegionId?.text.toString().toIntOrNull() ?: 0
-        sendFrame(Sr71Protocol.msgId(Sr71Protocol.MSG_REGION_CFG, ch.sensorId),
-                  Sr71Protocol.buildRegionCfg(rid, 0.0, 0.0, 0.0, 0.0,
-                                              active = false, coordsValid = false))
-        ch.regionState = null
-    }
-
-    private fun regionFilter(showOutside: Boolean) {
-        sendFrame(Sr71Protocol.msgId(Sr71Protocol.MSG_CMD, activeChan.sensorId),
-                  Sr71Protocol.buildCmdRegionFilter(showOutside))
-    }
-
-    // ================= 软件手绘区域（每通道独立） =================
-
-    private fun onRegionDrawn(pts: List<Pair<Double, Double>>) {
-        val regs = activeChan.softRegions
-        if (regs.size >= HudStyle.MAX_SOFT_REGIONS) {
-            logRaw("× 最多 3 个软件报警区域，请先删除")
-            return
-        }
-        regs.add(SoftRegion(pts, "报警"))
-        logRaw("√ ${activeChan.name} 软件区域 ${regs.size} 已添加" +
-               "（${pts.size} 个角点，默认动作：报警）")
-        rebuildRegionRows()
-    }
-
-    private fun delRegion(reg: SoftRegion) {
-        val regs = activeChan.softRegions
-        val i = regs.indexOf(reg)
-        if (i >= 0) {
-            regs.removeAt(i)
-            logRaw("× ${activeChan.name} 软件区域 ${i + 1} 已删除")
-            rebuildRegionRows()
-        }
-    }
-
-    private fun rebuildRegionRows() {
-        val rows = regionRows ?: return
-        rows.removeAllViews()
-        activeChan.softRegions.forEachIndexed { i, reg ->
-            val col = HudStyle.REGION_COLORS[i % 3]
-            val row = LinearLayout(this)
-            row.orientation = LinearLayout.HORIZONTAL
-            row.gravity = Gravity.CENTER_VERTICAL
-            row.setPadding(0, 6, 0, 0)
-            val dot = TextView(this)
-            dot.text = "●"; dot.setTextColor(col); dot.textSize = 15f
-            row.addView(dot)
-            val nm = TextView(this)
-            nm.text = "区域${i + 1}（${reg.pts.size} 角）"
-            nm.setTextColor(HudStyle.TXT); nm.textSize = 13f
-            nm.typeface = Typeface.DEFAULT_BOLD
-            nm.setPadding(10, 0, 0, 0)
-            row.addView(nm, LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            val act = styleBtn(Button(this))
-            act.text = reg.action
-            act.textSize = 12f
-            act.setOnClickListener {
-                val order = HudStyle.REGION_ACTIONS
-                reg.action = order[(order.indexOf(reg.action) + 1) % order.size]
-                act.text = reg.action
-                logRaw("· ${activeChan.name} 软件区域 ${i + 1} 动作改为：${reg.action}")
+            channel.measCount = sample?.sequence ?: -1
+            connViews[channel]?.let { indicator ->
+                indicator.text = channel.name.first().toString() + "·" + when {
+                    !channel.enabled -> "关"
+                    sample == null -> "×"
+                    else -> "●"
+                }
+                indicator.setTextColor(when {
+                    !channel.enabled -> HudStyle.TXT_DIM
+                    sample == null -> HudStyle.DANGER
+                    else -> HudStyle.NEON
+                })
             }
-            row.addView(act)
-            val del = styleBtn(Button(this))
-            del.text = "删除"; del.textSize = 12f
-            del.setOnClickListener { delRegion(reg) }
-            row.addView(del, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT).also { it.setMargins(6, 0, 0, 0) })
-            rows.addView(row)
         }
+        val current = activeChan
+        val targets = current.snapTargets
+        radar.targets = targets
+        radar.labels = current.labels
+        radar.clusters = current.clusters
+        radar.trails = if (targets.isEmpty()) emptyMap() else distanceCycles.trails(current.sensorId)
+        val levels = targets.associate { point ->
+            point.objId to RadarDistancePolicy.match(point, current.labels[point.objId]?.first,
+                selection.detectPerson, selection.detectStationary)
+        }
+        radar.intruderIds = levels.filterValues { it == RadarAlert.SECOND }.keys
+        radar.warningIds = levels.filterValues { it == RadarAlert.FIRST }.keys
+        radar.regionState = null
+        radar.softRegions = emptyList()
+        radar.connected = current.enabled && current.sensorId !in result.missing
+        radar.offHint = when {
+            !current.enabled -> "${current.name}已关闭"
+            current.sensorId in result.missing -> "等待${current.name}完整目标数据"
+            else -> null
+        }
+        val near = targets.minByOrNull { it.range }
+        prox.nearest = near?.range
+        prox.invalidate()
+        tvNearest.text = near?.let { "%.1f m".format(java.util.Locale.US, it.range) } ?: "—"
+        tvNearest.setTextColor(when (near?.let { RadarAlert.forPoint(it.distLong, it.distLat) }) {
+            RadarAlert.SECOND -> HudStyle.DANGER
+            RadarAlert.FIRST -> HudStyle.AMBER
+            RadarAlert.CLEAR -> HudStyle.NEON
+            null -> HudStyle.TXT_DIM
+        })
+        tvCount.text = "目标 ${targets.size} 个"
+        tvCanInfo.text = if (simulation) "模拟 · 未接硬件" else "雷达测试 · 无硬件输出"
+        val name = chanMap[result.direction]?.name?.firstOrNull()
+        val hit = result.closest?.let { "$name %.2f m".format(java.util.Locale.US, it.range) }.orEmpty()
+        val voltage = result.simulatedVolts?.let { "模拟 ${it}V" } ?: "电压未定"
+        val fault = if (result.missing.isEmpty()) "" else
+            "  缺数据 " + result.missing.joinToString("") { chanMap.getValue(it).name.take(1) }
+        val message = when {
+            selection.enabledRadarIds.isEmpty() -> "四路检测均已关闭"
+            !result.monitoring -> "请开启「检测人」或「检测静止物品」"
+            alert == null -> "状态未知"
+            else -> {
+                val buzzer = if (alert.alarmRequested) "报警器开" else "报警器关"
+                val brake = if (alert.brakeRequested) "请求制动" else "不请求制动"
+                "${alert.title}  $hit   $buzzer · $brake   $voltage"
+            }
+        } + fault
+        if (tvRangeInfo.text != message) tvRangeInfo.text = message
+        tvRangeInfo.setTextColor(color)
+        if (!simulation && level != alarmLevel) {
+            alarmLog.onLevelChange(alarmLevel, level, message)
+        }
+        alarmLevel = level
+        radar.invalidate()
     }
 
-    // ================= 入侵检测 =================
-
-    private fun checkIntrusion(ch: RadarChannel) {
-        val targets = ch.snapTargets
-        val rs = ch.regionState
-        val receiving = ch.enabled && ch.alive(System.currentTimeMillis())
-        ch.hwIntruders = if (rs == null || !receiving) emptyList() else targets.filter {
-            it.distLong >= rs.p1Long && it.distLong <= rs.p2Long &&
-            it.distLat >= rs.p2Lat && it.distLat <= rs.p1Lat
-        }
-        for (reg in ch.softRegions) {
-            reg.intruders = if (!receiving) emptyList()
-                else targets.filter { pointInPoly(it.distLong, it.distLat, reg.pts) }
-        }
-    }
 
     // ================= 定时刷新（50ms） =================
 
@@ -1913,7 +1617,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateRangeInfo() {
-        if (!::tvRangeInfo.isInitialized) return
+        if (!::tvRangeInfo.isInitialized || tvRangeInfo.text.isNotEmpty()) return
         tvRangeInfo.text = "${activeChan.name} ▪ 视野 ${radar.viewRange.toInt()}M" +
                            " ▪ 目标 ${activeChan.snapTargets.size}"
     }
@@ -1933,27 +1637,6 @@ class MainActivity : AppCompatActivity() {
 
         // 顶栏：时钟 + 四雷达连接指示
         tvClock.text = clockFmt.format(Date())
-        for ((ch, tv) in connViews) {
-            val a = ch.alive(now)
-            tv.text = "${ch.name.first()}·" +
-                      (if (!ch.enabled) "关" else if (a) "●" else "×")
-            tv.setTextColor(when {
-                !ch.enabled -> HudStyle.TXT_DIM
-                a -> HudStyle.NEON
-                else -> HudStyle.DANGER
-            })
-        }
-
-        // 各通道上线后自动激活默认硬件区域
-        for (ch in channels) {
-            if (ch.enabled && ch.alive(now) && ch.measCount >= 0 &&
-                ch.regionAppliedSeq != ch.measCount && now - ch.lastFrameTs < 2000 &&
-                ch.regionAppliedSeq == -1 && now - connectTs > 2000) {
-                ch.regionAppliedSeq = ch.measCount
-                applyDefaultRegion(ch)
-            }
-        }
-
         // 显示通道无数据时，按前/后/左/右顺序切到另一台已开启且在线的雷达
         // （启动 5 秒宽限 + 连续 1.5 秒无数据才切，避免启动瞬间数据未就绪误切）
         val other = channels.firstOrNull {
@@ -1973,211 +1656,11 @@ class MainActivity : AppCompatActivity() {
         blinkN++
         if (blinkN >= 10) { blinkN = 0; blink = !blink }
         radar.blink = blink
-        radar.connected = connected
-
-        // 当前显示通道的数据层
-        val ch = activeChan
-        radar.targets = if (ch.enabled && ch.alive(now)) ch.snapTargets else emptyList()
-        if (!ch.enabled || !ch.alive(now)) radar.intruderIds = emptySet()
-        radar.regionState = ch.regionState
-        radar.offHint = when {
-            !ch.enabled -> "${ch.name}输出已关闭"
-            !ch.alive(now) -> "等待 ${ch.name} 数据…（检查接线/供电）"
-            else -> null
-        }
-
-        if (ch.measCount != lastMeasShown && ch.alive(now)) {
-            lastMeasShown = ch.measCount
-
-            radar.intruderIds = (ch.hwIntruders +
-                ch.softRegions.filter { it.intruders.isNotEmpty() }
-                    .flatMap { it.intruders }).map { it.objId }.toSet()
-
-            flashN++
-            if (flashN >= 5) { flashN = 0; flash = !flash }
-
-            // 最近距离（当前显示通道）
-            val targets = ch.snapTargets
-            val nearest = targets.minOfOrNull { it.range }
-            prox.nearest = nearest
-            prox.invalidate()
-            tvNearest.text = nearest?.let { "%.1f m".format(it) } ?: "—"
-            tvNearest.setTextColor(when {
-                nearest == null -> HudStyle.TXT_DIM
-                nearest > 5.0 -> HudStyle.NEON
-                nearest > 2.5 -> HudStyle.AMBER
-                else -> HudStyle.DANGER
-            })
-            tvCount.text = "目标 ${targets.size} 个"
-            tvCanInfo.text = "${AppConfig.canBitrate / 1000}K ▪ 帧${ch.frameCount} ▪ 周期${ch.measCount}"
-            updateRangeInfo()
-
-            // 雷达数据层
-            radar.targets = if (ch.enabled) targets else emptyList()
-            radar.labels = ch.labels
-            radar.clusters = ch.clusters
-            radar.trails = ch.tracker.getTrails()
-            radar.softRegions = ch.softRegions.mapIndexed { i, reg ->
-                RadarHudView.SoftRegionUI(
-                    pts = reg.pts,
-                    color = HudStyle.REGION_COLORS[i % 3],
-                    trigColor = HudStyle.ACTION_TRIG_COLOR[reg.action] ?: HudStyle.DANGER,
-                    label = "区域${i + 1}·${reg.action}",
-                    hasIntruders = reg.intruders.isNotEmpty(),
-                )
-            }
-
-            if (curPanel == "status") refreshStatusPanel()
-            // P1：目标表格限 2Hz——meas 周期最高 20Hz，每周期全表 removeAllViews+重建
-            // 是主线程分配大户（GC 抖动来源之一），2Hz 肉眼无感
-            if (curPanel == "target" && table != null &&
-                now - lastTableTs >= 500) {
-                lastTableTs = now
-                updateTable(targets)
-            }
-        }
-
-        if (!ch.enabled || !ch.alive(now)) {
-            tvNearest.text = "—"
-            tvNearest.setTextColor(HudStyle.TXT_DIM)
-            tvCount.text = "目标 0 个"
-            prox.nearest = null
-            prox.invalidate()
-        }
-
-        // ---- 四路雷达入侵与报警聚合（每次 tick 刷新，非当前通道也能独立报警）----
-        channels.forEach { checkIntrusion(it) }
-        var rLevel = 0
-        for (cc in channels) {
-            if (!cc.enabled) {
-                radarLevels[cc.sensorId] = 0
-                continue
-            }
-            val softMax = cc.softRegions.filter { it.intruders.isNotEmpty() }
-                .map { HudStyle.ACTION_LEVEL[it.action] ?: 0 }.maxOrNull() ?: 0
-            val hwMax = if (cc.hwIntruders.isNotEmpty()) 2 else 0
-            val lv = maxOf(softMax, hwMax)
-            radarLevels[cc.sensorId] = lv
-            rLevel = maxOf(rLevel, lv)
-        }
-        val rParts = mutableListOf<String>()
-        var rNearest = Double.MAX_VALUE
-        if (rLevel > 0) {
-            for (cc in channels) {
-                if (!cc.enabled || radarLevels[cc.sensorId] != rLevel) continue
-                val sev = cc.softRegions.filter {
-                    it.intruders.isNotEmpty() &&
-                    (HudStyle.ACTION_LEVEL[it.action] ?: 0) == rLevel
-                }
-                for (reg in sev) {
-                    rParts.add("${cc.name}·区域${cc.softRegions.indexOf(reg) + 1}" +
-                               "(${reg.intruders.size}个)")
-                    rNearest = min(rNearest,
-                        reg.intruders.minOfOrNull { it.range } ?: Double.MAX_VALUE)
-                }
-                if (cc.hwIntruders.isNotEmpty() && rLevel >= 2) {
-                    rParts.add("${cc.name}·硬件区域(${cc.hwIntruders.size}个)")
-                    rNearest = min(rNearest,
-                        cc.hwIntruders.minOfOrNull { it.range } ?: Double.MAX_VALUE)
-                }
-            }
-        }
-        radarLevel = rLevel
-        radarParts = rParts
-        radarNearest = rNearest
-
-        // ---- AI 视觉入侵（每次 tick 都检查，不依赖雷达周期）----
-        val aiParts = mutableListOf<String>()
-        var aiLevel = 0
-        var aiLvF = 0
-        var aiLvR = 0
-        var aiPF = false; var aiPR = false; var aiOF = false; var aiOR = false
-        for ((pane, nm) in listOf(videoFront to "前视频", videoRear to "后视频")) {
-            if (!pane.aiEnabled || pane.corridor == null) continue
-            val (pIn, oIn) = pane.aiIntrusions()
-            val isFront = pane === videoFront
-            if (pIn > 0) {
-                aiParts.add("AI·$nm(人员×$pIn)")
-                aiLevel = maxOf(aiLevel, 2)      // 人员闯入 → 报警
-                if (isFront) { aiLvF = maxOf(aiLvF, 2); aiPF = true }
-                else { aiLvR = maxOf(aiLvR, 2); aiPR = true }
-            }
-            if (oIn > 0) {
-                aiParts.add("AI·$nm(异物×${oIn})")
-                aiLevel = maxOf(aiLevel, 1)      // 异物闯入 → 提醒
-                if (isFront) { aiLvF = maxOf(aiLvF, 1); aiOF = true }
-                else { aiLvR = maxOf(aiLvR, 1); aiOR = true }
-            }
-        }
-        // 雷达 + AI 合并驱动横幅 / 继电器联动 / Modbus 寄存器 / 报警记录
-        val frontLv = maxOf(radarLevels[front.sensorId] ?: 0, aiLvF)
-        val rearLv = maxOf(radarLevels[rear.sensorId] ?: 0, aiLvR)
-        val leftLv = radarLevels[left.sensorId] ?: 0
-        val rightLv = radarLevels[right.sensorId] ?: 0
-        val level = maxOf(frontLv, rearLv, leftLv, rightLv)
-        val prevAlarm = alarmLevel
-        alarmLevel = level
-        // 采集板继电器联动（跟随模式：报警解除即释放；映射见 AppConfig）
-        board?.let { bd ->
-            var mask = 0
-            if (level >= 3 && AppConfig.relayBrake > 0) mask = mask or (1 shl (AppConfig.relayBrake - 1))
-            if (level >= 2 && AppConfig.relayAlarm > 0) mask = mask or (1 shl (AppConfig.relayAlarm - 1))
-            if (level == 1 && AppConfig.relayWarn  > 0) mask = mask or (1 shl (AppConfig.relayWarn  - 1))
-            bd.setRelayMask(mask)
-        }
-        // 西门子 S7-200 PPI：提醒不写；普通报警=0x03；制动=0x0F；解除=0x00。
-        ppi?.setAlarmLevel(level)
-        // 485 从站状态寄存器：0～7 保持旧 PLC 映射，8～12 扩展左右及四路在线位
-        modbus?.let { mb ->
-            val nf = if (front.enabled && front.alive(now)) front.snapTargets.minOfOrNull { it.range } else null
-            val nr = if (rear.enabled && rear.alive(now)) rear.snapTargets.minOfOrNull { it.range } else null
-            val nl = if (left.enabled && left.alive(now)) left.snapTargets.minOfOrNull { it.range } else null
-            val nrt = if (right.enabled && right.alive(now)) right.snapTargets.minOfOrNull { it.range } else null
-            mb.regs[0] = nf?.let { (it * 100).toInt().coerceIn(0, 65534) } ?: 0xFFFF
-            mb.regs[1] = nr?.let { (it * 100).toInt().coerceIn(0, 65534) } ?: 0xFFFF
-            mb.regs[2] = frontLv
-            mb.regs[3] = rearLv
-            mb.regs[4] = channels.sumOf {
-                if (it.enabled && it.alive(now)) it.snapTargets.size else 0
-            }
-            mb.regs[5] = ((now / 1000) % 65536).toInt()
-            mb.regs[6] = (if (aiPF) 1 else 0) or (if (aiPR) 2 else 0) or
-                         (if (aiOF) 4 else 0) or (if (aiOR) 8 else 0)
-            mb.regs[7] = (if (front.alive(now)) 1 else 0) or (if (rear.alive(now)) 2 else 0) or
-                         (if (connected) 4 else 0) or (if (videoFront.videoW > 0) 8 else 0) or
-                         (if (videoRear.videoW > 0) 16 else 0)
-            mb.regs[8] = nl?.let { (it * 100).toInt().coerceIn(0, 65534) } ?: 0xFFFF
-            mb.regs[9] = nrt?.let { (it * 100).toInt().coerceIn(0, 65534) } ?: 0xFFFF
-            mb.regs[10] = leftLv
-            mb.regs[11] = rightLv
-            var onlineMask = 0
-            channels.forEachIndexed { i, ch ->
-                if (ch.alive(now)) onlineMask = onlineMask or (1 shl i)
-            }
-            mb.regs[12] = onlineMask
-        }
-        if (level > 0) {
-            val parts = radarParts + aiParts
-            val verb = when (level) {
-                1 -> "◔ 提醒"
-                2 -> "⚠ 碰撞报警"
-                else -> "⛔ 紧急制动指令触发"
-            }
-            var txt = "$verb：${parts.joinToString("、")}"
-            if (radarNearest < Double.MAX_VALUE) {
-                txt += "，最近 %.1f 米".format(radarNearest)
-            }
-            banner.text = txt
-            // 报警记录：等级变化沿写入 CSV
-            if (level != prevAlarm) alarmLog.onLevelChange(prevAlarm, level, txt)
-            banner.level = level
-            banner.flash = flash
-            banner.off = (banner.off + if (level >= 2) 2f else 1f) % 10000f
-            if (banner.visibility != View.VISIBLE) banner.visibility = View.VISIBLE
-            banner.invalidate()
-        } else {
-            if (banner.visibility != View.GONE) banner.visibility = View.GONE
-            if (prevAlarm != 0) alarmLog.onLevelChange(prevAlarm, 0, "")
+        renderDistance(simulation = false)
+        if (curPanel == "status") refreshStatusPanel()
+        if (curPanel == "target" && table != null && now - lastTableTs >= 500) {
+            lastTableTs = now
+            updateTable(activeChan.snapTargets)
         }
 
         // AI 状态行（设置面板打开时刷新）

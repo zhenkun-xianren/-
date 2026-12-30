@@ -15,7 +15,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.ToggleButton
 
-/** Local visual preview only. Neither toggle is bound to an alarm, PLC, relay or preference. */
+/** Local radar filters. No physical outputs and no saved switch state. */
 internal class StopPreviewPanel(
     context: Context,
     private val onPreviewChanged: (DetectionPreview) -> Unit,
@@ -45,8 +45,14 @@ internal class StopPreviewPanel(
         publishPreview()
     }
 
+    val selection: DetectionPreview
+        get() = DetectionPreview(enabledOutputs.keys, person.isChecked, stationary.isChecked)
+
+    var onSelectionChanged: (() -> Unit)? = null
+
     private fun publishPreview() {
-        onPreviewChanged(DetectionPreview(enabledOutputs.keys, person.isChecked, stationary.isChecked))
+        onPreviewChanged(selection)
+        onSelectionChanged?.invoke()
     }
 
     init {
@@ -55,14 +61,14 @@ internal class StopPreviewPanel(
         val header = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(TextView(context).apply {
-                text = "停车断电联动"
+                text = "雷达两级提醒"
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, 15f)
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(HudStyle.TXT)
             })
             addView(scope, LayoutParams(0, MATCH_PARENT, 1f))
             addView(TextView(context).apply {
-                text = "仅界面演示 · 未接入控制"
+                text = "分级测试 · 无硬件输出"
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, 13f)
                 setTextColor(HudStyle.AMBER)
             })
