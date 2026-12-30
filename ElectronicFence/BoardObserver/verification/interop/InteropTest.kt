@@ -39,6 +39,7 @@ class InteropTest {
                 assertTrue(reader.login(input,sock.getOutputStream(),mirror.code))
                 assertTrue(reader.read(input,300L).demo)
             }
+            /* 1.1.1 仅停车观测，暂存行车逻辑。
             for(mode in listOf("forward","reverse","turn")) {
                 val src=Engine(mode)
                 repeat(52){src.demo(it,it*100L)}
@@ -48,6 +49,7 @@ class InteropTest {
                 assertEquals(listOf(1,2,3,4),parsed.online)
                 assertEquals(forklift.samples.values.sumOf{it.hits.size},parsed.points.size)
             }
+            */
             val raw=Engine("can0")
             val channel=shot.samples.getValue(1)
             raw.accept(0x61A,channel.header,0)

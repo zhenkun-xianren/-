@@ -50,6 +50,9 @@ class MonitorUiTest {
         tap(936,652)
         val d=ShadowAlertDialog.getLatestAlertDialog()
         assertNotNull(d)
+        // shadowOf(d).clickOnItem(i)
+        assertEquals(3,d.listView.adapter.count)
+        assertEquals("模拟    行人走停与断流",d.listView.adapter.getItem(2))
         shadowOf(d).clickOnItem(i)
         waitFor(60)
         draw()
@@ -102,6 +105,7 @@ class MonitorUiTest {
     assertTrue((get("live") as List<*>).all{!(it as Shot).demo && it.samples.isEmpty()})
     draw("07-BackToLive")
     tap(883,27)
+    /* 1.1.1 仅停车观测，暂存行车逻辑。
     source(3)
     waitFor(2300);draw("08-Forward")
     val forward=(get("live") as List<*>).last() as Shot
@@ -125,6 +129,8 @@ class MonitorUiTest {
     source(5);waitFor(3500);draw("12-Turn")
     assertFalse(((get("live") as List<*>).last() as Shot).reference.active)
     assertTrue(((get("live") as List<*>).last() as Shot).reference.turning)
+    */
+    source(1);waitFor(200);draw("08-Can1")
     source(0);waitFor(200)
     assertTrue((get("live") as List<*>).all{!(it as Shot).demo && it.samples.isEmpty()})
     tap(1168,650)

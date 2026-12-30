@@ -11,18 +11,27 @@ import kotlin.math.*
 internal val names=listOf("", "前", "后", "左", "右")
 internal fun num(x:Double, digits:Int=1)=String.format(Locale.US,"%."+digits+"f",if(abs(x)<0.00001)0.0 else x)
 internal data class Hit(val target:P.RadarTarget,val raw:ByteArray,val base:String,val speed:Double,
-                        val stopped:Long?,val prediction:Prediction?=null) {
+                        // val stopped:Long?,val prediction:Prediction?=null) {
+                        val stopped:Long?) {
     val id get()=target.objId
     fun trial(seconds:Int):String {
+        /* 1.1.1 仅停车观测，暂存行车逻辑。
         val age=if(prediction==null)stopped else prediction.sinceWalk
         if(seconds>0 && age!=null && age<seconds*1000L)return A.LABEL_PERSON
         if(prediction!=null && seconds>0 && age!=null && prediction.label==BACKGROUND)return PAUSED
         return prediction?.label?:base
+        */
+        // 只延长同一条连续行人轨迹的停留显示，不估计叉车速度。
+        return if(seconds>0 && stopped!=null && stopped<seconds*1000L) A.LABEL_PERSON else base
     }
 }
 internal data class Sample(val seq:Int,val time:Long,val header:ByteArray,val hits:List<Hit>)
+/* 1.1.1 仅停车观测，暂存行车逻辑。
 internal data class Shot(val time:Long,val source:String,val samples:Map<Int,Sample>,val reference:Reference=Reference("未补偿")) {
     val demo get()=source in listOf("demo","forward","reverse","turn")
+*/
+internal data class Shot(val time:Long,val source:String,val samples:Map<Int,Sample>) {
+    val demo get()=source=="demo"
     fun packet():ByteArray {
         val bytes=ByteArrayOutputStream()
         val out=DataOutputStream(bytes)
@@ -96,24 +105,30 @@ private class Channel {
 }
 internal class Engine(val source:String) {
     private val channels=Array(5){Channel()}
-    private val forklift=Forklift()
+    // private val forklift=Forklift()
+    init { require(source=="demo" || source=="can0" || source=="can1") }
     @Synchronized fun accept(id:Int, bytes:ByteArray, now:Long) {
         if(bytes.size!=8 || id !in 0x61A..0x64B || (id and 15) !in 10..11) return
         val sid=(id shr 4) and 15
         val channel=channels[sid]
-        val before=channel.sample
+        // val before=channel.sample
         channel.receive(id and 15 == 10,bytes,now)
+        /* 1.1.1 仅停车观测，暂存行车逻辑。
         val after=channel.sample
         if(after!=null && after!==before)forklift.update(sid,after)
+        */
     }
     @Synchronized fun shot(now:Long):Shot {
         val selected=linkedMapOf<Int,Sample>()
-        val ref=forklift.status(now)
+        // val ref=forklift.status(now)
         for(sid in 1..4) channels[sid].sample?.takeIf { now-it.time in 0L until 1200L }?.let {
-            selected[sid]=forklift.apply(sid,it,now,ref)
+            // selected[sid]=forklift.apply(sid,it,now,ref)
+            selected[sid]=it
         }
-        return Shot(now,source,selected,ref)
+        // return Shot(now,source,selected,ref)
+        return Shot(now,source,selected)
     }
+    /* 1.1.1 仅停车观测，暂存行车逻辑。
     // Object lists only, built in each sensor's local frame. No speed is supplied to the estimator.
     private fun scenario(index:Int,now:Long) {
         val step=index%80
@@ -175,10 +190,11 @@ internal class Engine(val source:String) {
             send(s,rows)
         }
     }
+    */
 
     // 12 s scenario including a stop, a second moving target, an empty direction and an outage.
     @Synchronized fun demo(index:Int,now:Long) {
-        if(source in setOf("forward","reverse","turn")){scenario(index,now);return}
+        // if(source in setOf("forward","reverse","turn")){scenario(index,now);return}
         require(source=="demo")
         fun point(id:Int,x:Double,y:Double,v:Double)=ByteArray(8).also {
             it[0]=id.toByte()
@@ -217,9 +233,12 @@ internal data class Clip(val frames:List<Shot>,val marks:Map<Tag,String>,val hol
                 val cols=prefix+listOf(t?.objId,t?.let{num(it.distLat)},t?.let{num(it.distLong)},t?.let{num(it.range,3)},
                     p?.let{num(it.speed,3)},t?.dynProp,t?.rcs,p?.base,p?.trial(hold),hold,ref,
                     sample?.let{raw(it.header)},p?.let{raw(it.raw)},sample?.let{f.time-it.time},
+                    /* 1.1.1 仅停车观测，暂存行车逻辑。
                     f.reference.reason,f.reference.flow?.let{num(it.f,3)},f.reference.flow?.let{num(it.r,3)},
                     f.reference.sensors,f.reference.supporting,p?.prediction?.relative?.let{num(it,3)},
                     p?.prediction?.label,if(p?.prediction!=null)p.prediction.sinceWalk else p?.stopped,f.reference.turnRate?.let{num(it,3)})
+                    */
+                    "停车模式",null,null,null,null,null,null,p?.stopped,null)
                 out.write(cols.joinToString(","){it?.toString()?:""}+"\n")
             }
             val missing=marks[Tag(f.time,s,-1)]
@@ -231,7 +250,7 @@ internal data class Clip(val frames:List<Shot>,val marks:Map<Tag,String>,val hol
 }
 
 // Count per annotated sample, never per unlabelled point or inferred person.
-internal data class ReviewScore(val labelled:Int,val noPoint:Int,val originalErrors:Int,val trialErrors:Int,val undecided:Int=0)
+internal data class ReviewScore(val labelled:Int,val noPoint:Int,val originalErrors:Int,val trialErrors:Int)
 internal fun score(frames:List<Shot>,tags:Map<Tag,String>,seconds:Int):ReviewScore {
     if(tags.isEmpty())return ReviewScore(0,0,0,0)
     val byTime=frames.associateBy{it.time}
@@ -239,7 +258,7 @@ internal fun score(frames:List<Shot>,tags:Map<Tag,String>,seconds:Int):ReviewSco
     var b=0
     var count=0
     var missed=0
-    var unclear=0
+    // var unclear=0
     for((key,label) in tags) {
         val sample=byTime[key.time]?.samples?.get(key.sensor)?:continue
         if(key.id==-1) {missed++;continue}
@@ -248,9 +267,11 @@ internal fun score(frames:List<Shot>,tags:Map<Tag,String>,seconds:Int):ReviewSco
         count++
         if((h.base==A.LABEL_PERSON)!=person)a++
         val verdict=h.trial(seconds)
+        /* 1.1.1 仅停车观测，暂存行车逻辑。
         if(verdict==PAUSED || verdict==UNCERTAIN || verdict==BACKGROUND || verdict==FAST)unclear++
         // A labelled person with no person indication counts as a miss, even when uncertain.
+        */
         if((verdict==A.LABEL_PERSON)!=person)b++
     }
-    return ReviewScore(count,missed,a,b,unclear)
+    return ReviewScore(count,missed,a,b)
 }

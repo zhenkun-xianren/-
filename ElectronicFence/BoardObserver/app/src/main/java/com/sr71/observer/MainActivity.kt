@@ -14,7 +14,8 @@ import kotlin.concurrent.thread
 class MainActivity : Activity() {
     private lateinit var view: Monitor
     private val timer=Handler(Looper.getMainLooper())
-    private val simulated=setOf("demo","forward","reverse","turn")
+    // private val simulated=setOf("demo","forward","reverse","turn")
+    private val simulated=setOf("demo")
     private var engine=Engine("can0")
     private var reader:CanReader?=null
     private var mirror:RadarMirror?=null
@@ -61,15 +62,20 @@ class MainActivity : Activity() {
         closeSource()
         engine=Engine(kind)
         sequence=0
-        view.clearLive(if(kind=="reverse")2 else 1)
+        // view.clearLive(if(kind=="reverse")2 else 1)
+        view.clearLive(1)
         if(kind !in simulated) reader=CanReader(kind.last()-'0',engine).also{it.start()}
         tick.run()
     }
     internal fun sourceMenu() {
-        val kinds=listOf("can0","can1","demo","forward","reverse","turn")
+        // val kinds=listOf("can0","can1","demo","forward","reverse","turn")
+        val kinds=listOf("can0","can1","demo")
         AlertDialog.Builder(this).setTitle("数据来源  ·  切换后关闭共享")
+            /* 1.1.1 仅停车观测，暂存行车逻辑。
             .setItems(arrayOf("实测    can0    ·    只读","实测    can1    ·    只读","模拟    行人走停与断流",
                 "模拟    叉车前进 · 同速行人","模拟    叉车倒车 · 后方行人","模拟    叉车转向 · 背景冲突")) {_,i->
+            */
+            .setItems(arrayOf("实测    can0    ·    只读","实测    can1    ·    只读","模拟    行人走停与断流")) {_,i->
                 if(kinds[i]!=engine.source) leaveClip {startSource(kinds[i])}
             }.setNegativeButton("取消",null).show()
     }

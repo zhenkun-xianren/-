@@ -1,5 +1,6 @@
 package com.sr71.observer
 
+/* 1.1.1 仅停车观测。保留原行车算法和测试源码，整个区块不参与编译。
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.StringWriter
@@ -167,3 +168,4 @@ class ForkliftTest {
         }
     }
 }
+*/

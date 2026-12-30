@@ -1,5 +1,6 @@
 package com.sr71.observer
 
+/* 1.1.1 仅停车观测。保留原行车算法和测试源码，整个区块不参与编译。
 import com.sr71.radar.control.Sr71Analysis as A
 import com.sr71.radar.protocol.Sr71Protocol.RadarTarget
 import kotlin.math.abs
@@ -254,3 +255,4 @@ internal class Forklift {
         return raw.copy(hits=raw.hits.map {it.copy(prediction=decisions[it.id])})
     }
 }
+*/

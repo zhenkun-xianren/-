@@ -121,7 +121,8 @@ internal class Monitor(private val activity:MainActivity):View(activity) {
         if(shot!=null){
             val sample=shot.samples[sensor]
             val rows=sample?.hits.orEmpty().sortedBy{it.target.range}
-            val hit=rows.find{it.id==selected}?:rows.firstOrNull{it.trial(hold)=="疑似人"}?:rows.firstOrNull{it.trial(hold)==PAUSED}?:rows.firstOrNull()
+            // val hit=rows.find{it.id==selected}?:rows.firstOrNull{it.trial(hold)=="疑似人"}?:rows.firstOrNull{it.trial(hold)==PAUSED}?:rows.firstOrNull()
+            val hit=rows.find{it.id==selected}?:rows.firstOrNull{it.trial(hold)=="疑似人"}?:rows.firstOrNull()
             header(shot)
             chart(shot,rows,hit)
             compare(shot,rows,hit)
@@ -208,26 +209,32 @@ internal class Monitor(private val activity:MainActivity):View(activity) {
             val y=58f+(if(backwards)90f else 540f)+(p.target.distLong*scale*(if(backwards)1 else -1)).toFloat()
             action(x-26,y-26,52f,52f){selected=p.id}
         }
+        /* 1.1.1 仅停车观测，暂存行车逻辑。
         val scene=when(f.source){
             "forward"->"叉车前进"
             "reverse"->"叉车倒车"
             "turn"->"叉车转向"
             else->"行人走停"
         }
+        */
+        val scene="行人走停"
         val words=when{
             inReview->"片段回看   ·   "+(if(f.demo)"模拟" else "实测")
             f.demo->"模拟   ·   "+scene
             else->f.source+"   ·   "+portInfo
         }
         label(words,643f,87f,15f,if(f.demo || inReview)gold else cyan,true,true,261f)
+        /* 1.1.1 仅停车观测，暂存行车逻辑。
         val ref=f.reference
         val moving=ref.active
         val state=when{ref.turning->"转向待核   ·   "+ref.sensors+" 路一致"; moving->"背景补偿中   ·   "+ref.sensors+" 路  "+ref.supporting+" 点";else->"未补偿   ·   "+ref.reason}
+        */
         val legend=(listOf("疑似人")+visible.map{it.trial(hold)}).distinct().take(4)
         for((i,n) in legend.withIndex()){
             dot(40f+i*99,655f,5f,color(n));label(n,53f+i*99,655f,15f,sub)
         }
-        label(state,619f,655f,16f,if(moving)cyan else if(ref.turning)gold else sub,true,true,312f)
+        // label(state,619f,655f,16f,if(moving)cyan else if(ref.turning)gold else sub,true,true,312f)
+        label("停车模式   ·   仅限叉车静止时使用",619f,655f,16f,gold,true,true,312f)
         box(0f,688f,1280f,112f,bar,0,0f)
         label("显示",12f,716f,13f,sub)
         label("状态",299f,716f,13f,sub)
@@ -281,10 +288,13 @@ internal class Monitor(private val activity:MainActivity):View(activity) {
             label(n,x+14,254f,23f,ink,true)
             if(changed)label("有差异",x+128,254f,14f,gold,true)
         }
+        /* 1.1.1 仅停车观测，暂存行车逻辑。
         val prediction=hit?.prediction
         val speedText=prediction?.relative?.let{"相对背景 "+num(it,2)+" m/s    "}.orEmpty()
+        */
         val hint=when {
             hit==null -> if(sample==null)"等待完整目标数据，离线不表示无人。" else "当前方向没有目标点。"
+            /* 1.1.1 仅停车观测，暂存行车逻辑。
             f.reference.turning && prediction!=null -> "多路呈转动特征，目标保留，人员身份待确认"
             alt==PAUSED -> "曾有行走迹象，仍有回波。请核对停留人员。"
             prediction!=null && alt=="疑似人" && prediction.sinceWalk!=null ->
@@ -295,10 +305,12 @@ internal class Monitor(private val activity:MainActivity):View(activity) {
                 FAST -> "移动较快，类别不确定"
                 else -> "连续位移符合行走特征"
             }
+            */
             alt!=original -> "原版转为固定物约 "+num((hit.stopped?:0L)/1000.0)+" 秒，暂留疑似人"
-            f.reference.active -> "该方向等待新测量，暂用原版判断"
+            // f.reference.active -> "该方向等待新测量，暂用原版判断"
             hold==0 -> "未启用停留延长，当前按原版判断"
-            else -> "背景未补偿，使用原版判断与短暂停留"
+            // else -> "背景未补偿，使用原版判断与短暂停留"
+            else -> "按目标速度与轨迹判断，行人停留延长 "+hold+" 秒"
         }
         label(hint,836f,299f,15f,if(alt!=original)gold else sub,maxWidth=419f)
         label("短暂停留",836f,369f,17f,text,true)
@@ -323,7 +335,8 @@ internal class Monitor(private val activity:MainActivity):View(activity) {
             }
         }
         if(stats.labelled>0){
-            label("判人错误   原版 "+stats.originalErrors+"  /  试验 "+stats.trialErrors+"      未定类 "+stats.undecided,836f,533f,17f,cyan,true,maxWidth=419f)
+            // label("判人错误   原版 "+stats.originalErrors+"  /  试验 "+stats.trialErrors+"      未定类 "+stats.undecided,836f,533f,17f,cyan,true,maxWidth=419f)
+            label("判人错误   原版 "+stats.originalErrors+"  /  试验 "+stats.trialErrors,836f,533f,17f,cyan,true,maxWidth=419f)
             label("已标为人的目标若未提示为人，计入漏判。",836f,559f,14f,sub,maxWidth=417f)
         }else label(if(inReview)"再点取消标注。导出 CSV 可保留数据和标签。" else "标注时自动暂停画面，后台继续采集。",836f,546f,15f,sub,maxWidth=417f)
         label("数据来源",821f,605f,15f,text,true)
