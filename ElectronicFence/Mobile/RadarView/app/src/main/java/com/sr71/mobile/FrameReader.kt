@@ -9,6 +9,7 @@ import javax.crypto.spec.SecretKeySpec
 class FrameReader {
     data class Point(val sensor: Int, val id: Int, val x: Double, val y: Double, val speed: Double, val kind: Int)
     data class Frame(val demo: Boolean, val online: List<Int>, val points: List<Point>)
+    private var lastMode = -1
     private val trackers = Array(8) { Sr71Analysis.TargetTracker() }
     private val seen = LongArray(8)
     private val seq = IntArray(8) { -1 }
@@ -27,6 +28,17 @@ class FrameReader {
     fun read(input: DataInputStream, now: Long): Frame {
         val mode = input.readUnsignedByte()
         require(mode in 0..1)
+        // A relay can change source while the TCP session remains open.
+        // Measurement counters overlap, so no cached detections may cross modes.
+        if (mode != lastMode) {
+            for (s in seq.indices) {
+                if (seq[s] != -1) trackers[s] = Sr71Analysis.TargetTracker()
+                seq[s] = -1
+                last[s] = emptyList()
+                seen[s] = 0L
+            }
+            lastMode = mode
+        }
         val online = mutableListOf<Int>()
         val points = mutableListOf<Point>()
         for (s in 0..7) {

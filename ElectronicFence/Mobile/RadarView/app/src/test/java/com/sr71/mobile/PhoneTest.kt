@@ -7,10 +7,10 @@ import java.io.*
 import java.net.Socket
 
 class PhoneTest {
-    private fun sample(seq: Int, vararg p: String, sensor: Int = 1): DataInputStream {
+    private fun sample(seq: Int, vararg p: String, sensor: Int = 1, demo: Boolean = false): DataInputStream {
         val b = ByteArrayOutputStream()
         DataOutputStream(b).use { o ->
-            o.writeByte(0)
+            o.writeByte(if (demo) 1 else 0)
             for (i in 0..7) {
                 if (i != sensor) { o.writeByte(0); continue }
                 o.writeByte(1); o.writeShort(seq); o.writeByte(p.size)
@@ -48,6 +48,17 @@ class PhoneTest {
         val r=FrameReader()
         assertEquals(1,r.read(sample(1,"01 9D 34 1D 81 20 00 80"),10).points.single().kind)
         assertEquals(0,r.read(sample(2,"01 9D 34 1D 80 20 00 80"),110).points.single().kind)
+    }
+    @Test fun matchingCountersCannotMixRealAndSimulatedTargets() {
+        val r = FrameReader()
+        assertEquals(1, r.read(sample(24, example, demo=true), 100).points.size)
+        val empty = r.read(sample(24), 200)
+        assertFalse(empty.demo)
+        assertEquals(listOf(1), empty.online)
+        assertTrue(empty.points.isEmpty())
+        val live = r.read(sample(25, example), 300)
+        assertEquals(1, live.points.size)
+        assertTrue(r.read(sample(25, demo=true), 400).points.isEmpty())
     }
     @Test fun malformedPacketRejected() {
         try { FrameReader().read(DataInputStream(byteArrayOf(0, 1, 0).inputStream()),0); fail() }

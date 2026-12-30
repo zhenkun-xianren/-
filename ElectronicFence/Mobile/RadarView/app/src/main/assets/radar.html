@@ -23,14 +23,35 @@ dialog{margin:auto;background:#0d1a26;color:#eef7ff;border:1px solid #264056;bor
 #modes{display:flex;background:#101d27;border:1px solid #254051;padding:4px;gap:3px;border-radius:10px;margin:0 0 10px}
 #modes button{border:0;background:transparent;flex:1;font-size:13px;padding:8px 2px;white-space:nowrap;color:#bccee0}
 #modes .sel{background:#513314;color:#ffbf69;font-weight:600}
-#modes[hidden],#startDemo[hidden]{display:none}#startDemo{width:100%;color:#ffb450;background:#261d11;border:1px solid #664526;margin:0 0 13px;padding:12px;font-size:14px}
+#modes[hidden]{display:none}
 #list{max-height:129px}#list button{height:43px}#online{flex:none}#state{min-height:51px}#title{font-size:clamp(18px,5.3vw,24px)}
 #foot{font-size:12px}button{touch-action:manipulation}
 @media(max-width:360px){#heading{padding:10px 8px}#selected{font-size:12px}#detail{font-size:11px}#stats b{font-size:17px}}
 #pcTag{font-family:monospace;font-size:16px;letter-spacing:1px;color:var(--cyan,#00e5ff)}#pairPin{letter-spacing:3px;font-size:19px}#pairPin::placeholder{font-size:14px;letter-spacing:0}#pairInfo{color:#ffb450}
+
+#sources{display:flex;background:#0b1621;padding:4px;gap:4px;border:1px solid #1f3647;border-radius:12px;margin:0 0 13px}
+#sources button{flex:1;min-width:0;display:flex;gap:6px;align-items:center;justify-content:center;position:relative;padding:10px 0;white-space:nowrap;background:transparent;border:1px solid transparent;font-size:14px;color:#9aafc1}
+#sources svg{height:17px;width:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#sources button[aria-pressed=true]{color:#ffc078;border-color:#815427;background:#382710;font-weight:650}
+#sources #srcLive[aria-pressed=true]{color:var(--a);background:#06303b;border-color:#087e95}
+#sources .available:after{content:"";position:absolute;right:5px;top:5px;width:6px;height:6px;border-radius:50%;background:#ffa94f}
+#sources #srcLive.available:after{background:#42e7aa}
+#connect{padding:8px 10px;white-space:nowrap;font-size:12px;gap:4px}
+#tabs button{line-height:1.3}#tabs small{display:block;font-size:10.5px;letter-spacing:.25px;margin-top:4px;color:#859bad}
+#tabs .sel small{color:#83c4d4}#tabs .up small{color:#5edbb8}#tabs .alert small{color:#ffb257}
+#state{gap:6px}#state>div:first-child{min-width:0}#detail{line-height:1.5}
+#guide{display:flex;align-items:center;gap:9px;margin:11px 0 1px;padding:10px 12px;background:#0a1926;border-radius:10px;border:1px solid #193346;color:#a9c3d5;font-size:12px;text-align:left;width:100%}
+#guide[hidden]{display:none}#guide span{flex:1}#guide b{color:#6fdbf4;font-weight:500;white-space:nowrap}#guide svg{flex:none;width:17px;height:17px;stroke:#56cced;fill:none;stroke-width:1.6}
+#help ol{padding:0 0 0 21px;color:#bed1df;line-height:1.7}#help li+li{margin-top:10px}#help strong{color:#eaf6ff}#help .main{width:100%}
+@media(max-width:380px){#sources button{font-size:13px;gap:4px}#sources svg{width:15px}#guide{font-size:11px;gap:6px;padding:10px 8px}#title{font-size:18px}}
+@media(max-width:334px){#sources svg{display:none}#sources button{font-size:12px}#tabs button{font-size:12px}#connect{padding:7px 5px;font-size:11px}header{font-size:16px}}
 </style>
-<header><span><svg viewBox="0 0 32 32" fill="none" stroke="#00e5ff" stroke-width="2"><path d="M16 2a14 14 0 1 0 14 14M16 8a8 8 0 1 0 8 8M16 16L27 5"/><circle cx="26" cy="6" r="3" fill="#ffab42" stroke="none"/></svg>围栏雷达</span><button id="connect" aria-label="连接设备或切换模拟场景" onclick="setup()"></button></header>
-<button id="startDemo" onclick="demo(0)">无硬件？打开模拟雷达</button>
+<header><span><svg viewBox="0 0 32 32" fill="none" stroke="#00e5ff" stroke-width="2"><path d="M16 2a14 14 0 1 0 14 14M16 8a8 8 0 1 0 8 8M16 16L27 5"/><circle cx="26" cy="6" r="3" fill="#ffab42" stroke="none"/></svg>围栏雷达</span><button id="connect" aria-label="连接设置" onclick="setup()"></button></header>
+<section id="sources" aria-label="显示模式">
+  <button id="srcLive" onclick="showSource('live')" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M12 12 21 3M21.5 9A10 10 0 1 1 15 2.5M17.9 11a6 6 0 1 1-4.8-4.9"/><circle cx="12" cy="12" r="1.5"/></svg>雷达实测</button>
+  <button id="srcRemote" onclick="showSource('remote')" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/></svg>远端模拟</button>
+  <button id="srcLocal" onclick="demo(0)" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>本机模拟</button>
+</section>
 <div id="modes" hidden></div>
 <section id="state" class="row"><div><div id="title"></div><div id="detail"></div></div><div id="online"></div></section>
 <nav id="tabs"></nav>
@@ -39,6 +60,13 @@ dialog{margin:auto;background:#0d1a26;color:#eef7ff;border:1px solid #264056;bor
 <div class="row tools"><div class="legend"><span><i style="background:#ff9800"></i>疑似人</span><span><i style="background:#4caf50"></i>固定物</span><span><i style="background:#c477de"></i>疑似车</span></div><div id="scale"></div></div>
 </section>
 <section id="metrics" class="panel"><div id="heading" class="row"><span id="selected"></span><button id="follow" onclick="auto=!auto;refresh()">自动跟随</button></div><div id="stats"></div><div id="list"></div></section>
+<button id="guide" onclick="$('help').showModal()"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.3"/><path d="M10 9v5m0-9v2"/></svg><span id="guideText">接入雷达后，此页会自动显示目标。</span><b>如何接入　›</b></button>
+<dialog id="help"><div class="row"><h3>接入实测雷达</h3><button class="x" onclick="$('help').close()">×</button></div>
+<ol><li><strong>连接电脑</strong><br>手机开热点，电脑连入后打开 RadarBridge，保持手机 App 在前台。</li>
+<li><strong>选择真实数据来源</strong><br>电脑点「停止转发」，选择「安卓板 · 局域网中继」并填写板端 IP 和共享码，或选已接入雷达的 USB-CAN 通道。再点「启动转发」。</li>
+<li><strong>核对通道</strong><br>前、后、左、右默认对应 1、2、3、4。旧版可点右上角切换为 0、1、2、3。收到有效帧后，对应雷达才会显示在线。</li></ol>
+<p>也可点右上角，手动连接同一局域网内已开启共享的安卓板。离线时无法判断有无人。</p>
+<button class="main" onclick="$('help').close()">知道了</button></dialog>
 <div id="actions" class="row"><button onclick="shot(0)" id="events">疑似人抓拍</button><button id="save" onclick="storeShot(capture())">保存雷达图</button></div>
 <div id="foot">按速度与轨迹推断，静止人员可能漏报。<br>横向以所选雷达为准，左负右正。仅供观察。</div>
 <dialog id="config"><div class="row"><h3>连接雷达</h3><button class="x" onclick="$('config').close()">×</button></div>
@@ -61,14 +89,14 @@ dialog{margin:auto;background:#0d1a26;color:#eef7ff;border:1px solid #264056;bor
 <dialog id="review"><div class="row"><h3>疑似行人抓拍</h3><button class="x" onclick="$('review').close()">×</button></div><div id="hist"></div><img id="image"><div class="row"><button class="main" onclick="storeShot($('image').src)">保存到相册</button></div></dialog>
 <script>
 const $=id=>document.getElementById(id),dirs=['前','后','左','右'],kinds=['固定物','疑似人','疑似车'],cols=['#4caf50','#ff9800','#c477de'],cyan='#00e5ff',amber='#ffab42',dark='#07131f',mut='#91abc1',white='#edf6fc';
-let scene=0,base=1,dir=0,range=12,auto=true,selectedId=-1,frame=null,points=[],people=[],trail=new Map(),events=[],hits=[],demoTimer=0,lastRx=0,reason='打开手机热点，等待电脑自动连接',viewTime='',seen=new Map(),prevCapture=0;
+let scene=0,base=1,dir=0,range=12,auto=true,selectedId=-1,frame=null,points=[],people=[],trail=new Map(),events=[],hits=[],demoTimer=0,reason='打开手机热点，等待电脑自动连接',viewTime='',seen=new Map(),prevCapture=0;
 const fmt=n=>n.toFixed(1),dist=p=>Math.hypot(p[2],p[3]),clock=()=>new Date().toTimeString().slice(0,8), key=p=>p[0]+'-'+p[1],side=p=>Math.abs(p[2])<.05?'居中':(p[2]<0?'左':'右')+fmt(Math.abs(p[2]))+'m';
 let autoPC=!!window.Monitor,pendingPC='',ignoredPC='';
 function waitingForPC(){
  autoPC=true;lost('请让电脑连上手机热点，打开电脑转发器')
 }
 function needPair(id,rejected){
- if(!autoPC||demoTimer)return;
+ if(!autoPC||source==='local')return;
  if(pendingPC===id && !rejected && $('pairDialog').open)return;
  if(pendingPC!==id){$('pairPin').value='';$('pairInfo').textContent='';pendingPC=id}
  if(rejected){$('pairPin').value='';$('pairInfo').textContent='配对码错误，请核对后重试'}
@@ -90,34 +118,79 @@ function pairedPC(){
 }
 function startAuto(forget){
  if(forget&&!confirm('解除已记住的电脑？再次配对前，请在电脑上点「重置配对」。'))return;
- reset();autoPC=true;pendingPC=ignoredPC='';base=+$('map').value;dir=0;
+ reset();autoPC=true;pendingPC=ignoredPC='';linkBase=base=+$('map').value;dir=0;
  $('config').close();waitingForPC();Monitor.autoConnect(forget)
 }
 function setup(){
- if(!window.Monitor){demo((scene+1)%4);return}
+ if(!window.Monitor)return;
  $('host').value=$('host').value||(window.Monitor?Monitor.gateway():'');
- $('map').value=String(base); $('message').textContent='只读连接 · 请使用可信热点，数据不经过云端';
+ $('map').value=String(linkBase); $('message').textContent='只读连接 · 请使用可信热点，数据不经过云端';
  $('config').showModal()
 }
-function reset(){autoPC=false;clearInterval(demoTimer);demoTimer=0;seen.clear();events=[];prevCapture=0;auto=true;selectedId=-1;trail.clear();if(window.Monitor)Monitor.disconnect()}
-function stopAll(){reset();lost('已断开 · 点击重新连接');$('config').close()}
+// The connection is independent of the selected view. Only the sender's
+// original demo flag can route a network frame into a view.
+let source='live',remoteFrame=null,remoteAt=0,linkBase=1;
+const albums={live:events,remote:[],local:[]};
+function clearPlot(){
+ frame=null;points=[];people=[];hits=[];viewTime='';seen.clear();trail.clear();
+ selectedId=-1;listTouched=false;prevCapture=0
+}
+function chooseView(next){
+ if($('review').open)$('review').close();
+ clearInterval(demoTimer);demoTimer=0;
+ source=next;events=albums[next];dir=0;range=12;auto=true;
+ base=next==='local'?1:linkBase;clearPlot()
+}
+function showSource(next){
+ if(next!=='live'&&next!=='remote')return;
+ if(source===next)return;
+ chooseView(next);
+ if(remoteFrame&&Date.now()-remoteAt>1600){lost('数据超时 · 等待新数据');return}
+ if(matchesView(remoteFrame))presentFrame(remoteFrame);
+ else refresh()
+}
+function reset(){
+ autoPC=false;remoteFrame=null;remoteAt=0;
+ for(const album of Object.values(albums))album.length=0;
+ chooseView(source==='local'?'live':source);
+ if(window.Monitor)Monitor.disconnect()
+}
+function stopAll(){reset();lost('已断开 · 点击右上角重新连接');$('config').close()}
 function connectNow(){
  const ip=$('host').value.trim(),pin=$('pin').value;
  if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)||!/^\d{8}$/.test(pin)){ $('message').textContent='请检查 IPv4 地址并输入 8 位数字';return }
- reset();base=+$('map').value;dir=0;$('config').close();lost('正在连接…');if(window.Monitor)Monitor.connect(ip,pin)
+ reset();linkBase=base=+$('map').value;dir=0;$('config').close();lost('正在连接…');if(window.Monitor)Monitor.connect(ip,pin)
 }
-function lost(text){if(demoTimer)return;frame=null;points=[];people=[];reason=text;seen.clear();trail.clear();refresh()}
+function lost(text){
+ remoteFrame=null;remoteAt=0;reason=text;
+ if(source!=='local')clearPlot();
+ refresh()
+}
 function demo(n=0){
  const samples=window.Monitor?JSON.parse(Monitor.simulation(n)):window.fixture[n];
- if(!samples.length||!samples.every(f=>f.demo))return;
- const past=demoTimer?events:[];
- reset();events=past;scene=n;base=1;dir=0;range=12;if($('config').open)$('config').close();
+ if(!samples.length||!samples.every(f=>f.demo===true))return;
+ chooseView('local');scene=n;if($('config').open)$('config').close();
  let j=0;
- function step(){acceptFrame(samples[j++%samples.length])}
+ function step(){presentFrame(samples[j++%samples.length])}
  demoTimer=setInterval(step,100);step()
 }
+function matchesView(f){
+ return f && ((source==='live'&&f.demo===false)||(source==='remote'&&f.demo===true))
+}
 function acceptFrame(f){
- const now=Date.now();lastRx=now;viewTime=clock();frame=f;
+ if(!f||typeof f.demo!=='boolean'||!Array.isArray(f.ids)||!Array.isArray(f.pts)){lost('数据格式不正确');return}
+ const changed=!remoteFrame||remoteFrame.demo!==f.demo||!!remoteFrame.ids.length!==!!f.ids.length;
+ remoteFrame=f;remoteAt=Date.now();
+ if(source==='local'){if(changed)refresh();return}
+ if(!matchesView(f)){
+  if(frame||changed){clearPlot();refresh()}
+  return
+ }
+ presentFrame(f)
+}
+function presentFrame(f){
+ if(source==='local'?f.demo!==true:!matchesView(f))return;
+ const now=Date.now();viewTime=clock();frame=f;
  points=f.pts.filter(p=>p[0]>=base&&p[0]<base+4&&f.ids.includes(p[0])).sort((a,b)=>dist(a)-dist(b));
  people=points.filter(p=>p[5]==1);
  const activeKeys=new Set(points.map(key));for(let k of trail.keys())if(!activeKeys.has(k))trail.delete(k);
@@ -138,7 +211,10 @@ function acceptFrame(f){
   prevCapture=now;
   for(const newP of incoming.slice(0,8).reverse()){
   const orig=[dir,selectedId,range];dir=newP[0]-base;selectedId=newP[1];if(dist(newP)>range)range=20;draw();
-  events.unshift({time:viewTime,desc:dirs[dir]+' #'+newP[1],img:capture()});events=events.slice(0,8);
+  events.unshift({time:viewTime,desc:dirs[dir]+' #'+newP[1],img:capture()});if(events.length>8)events.pop();
+  for(const other of ['local','remote','live']){
+   while(albums.live.length+albums.remote.length+albums.local.length>8 && albums[other].length)albums[other].pop()
+  }
   [dir,selectedId,range]=orig;}
   refresh();
   if(!f.demo&&window.Monitor)Monitor.buzz()
@@ -151,23 +227,51 @@ let listTouched=false;
 $('list').addEventListener('pointerdown',()=>{listTouched=true});
 for(let signal of ['pointerup','pointercancel'])window.addEventListener(signal,()=>{if(listTouched)setTimeout(()=>listTouched=false,120)});
 function refresh(){
- let sim=frame&&frame.demo,live=frame?frame.ids.filter(s=>s>=base&&s<base+4):[],n=live.length,p=focusPoint();
- $('startDemo').hidden=!!frame;
- $('modes').hidden=!demoTimer;
+ const liveView=source==='live',local=source==='local',incoming=!!remoteFrame;
+ const live=frame?frame.ids.filter(s=>s>=base&&s<base+4):[],n=live.length,p=focusPoint();
+ const blocked=liveView&&remoteFrame?.demo===true;
+ const mismatch=frame&&!n&&frame.ids.length>0;
+ for(const [name,id] of [['live','srcLive'],['remote','srcRemote'],['local','srcLocal']]){
+  $(id).setAttribute('aria-pressed',String(source===name));
+  $(id).classList.toggle('available',name!==source && (name==='live'?!!(incoming&&!remoteFrame.demo&&remoteFrame.ids.length):name==='remote'&&!!remoteFrame?.demo))
+ }
+ $('modes').hidden=!local;
  inner('modes',['行人移动','空场','多方向','雷达掉线'].map((x,i)=>'<button class="'+(scene===i?'sel':'')+'" onclick="demo('+i+')">'+x+'</button>').join(''));
- inner('connect','<i class="'+(sim?'warn':frame?'ok':'')+'"></i>'+(sim?(demoTimer?'本机模拟 · 非实测':'远端模拟 · 非实测'):frame?(autoPC?'已自动连接':'已连接'):(autoPC?'自动连接中':'连接设备'))+(window.Monitor?'　›':''));
+ const link=!window.Monitor?'离线预览':incoming?(autoPC?'电脑已连接':'设备已连接'):(autoPC?'自动连接中':'连接设备');
+ inner('connect','<i class="'+(incoming?'ok':'')+'"></i>'+link+(window.Monitor?'　›':''));
+ $('connect').disabled=!window.Monitor;
  $('title').style.color=people.length?amber:white;
- $('title').textContent=!frame?'等待连接':!n?(frame.ids.length?'通道编号不匹配':'雷达离线'):people.length?'检测到疑似行人 · '+people.length+' 个目标':'在线通道未发现疑似人';
- $('detail').textContent=!frame?reason:!n?(frame.ids.length?'请检查通道编号设置':'未收到完整的目标帧'):people.length?'最近在'+dirs[people[0][0]-base]+'雷达　'+side(people[0])+'　纵向 '+fmt(people[0][3])+'m':'共 '+points.length+' 个目标 · '+(n<4?'部分通道离线':'四路在线');
- inner('online',n+' / 4<small>雷达在线</small>');
- inner('tabs',dirs.map((t,i)=>'<button class="'+(dir==i?'sel':'')+'" onclick="switchDir('+i+')"><i class="'+(people.some(p=>p[0]==base+i)?'warn':live.includes(base+i)?'ok':'')+'"></i>'+t+'雷达</button>').join(''));
+ let title='',detail='';
+ if(!frame){
+  if(liveView){
+   title='等待实测数据';
+   detail=blocked?'电脑正在发送模拟数据，实测通道离线':window.Monitor?reason:'实测预览 · 未接入雷达设备'
+  }else{
+   title='等待远端模拟';
+   detail=incoming?'当前数据源为实测，请切换到雷达实测':window.Monitor?reason:'手机连接电脑后可接收远端模拟数据'
+  }
+ }else if(!n){
+  title=mismatch?'通道编号不匹配':'雷达离线';
+  detail=mismatch?'请检查右上角的通道编号设置':liveView?'设备已连接，未收到有效雷达帧':'模拟数据 · 当前四路掉线'
+ }else{
+  title=people.length?'检测到疑似行人 · '+people.length+' 个目标':'在线通道未发现疑似人';
+  detail=people.length?'最近在'+dirs[people[0][0]-base]+'雷达　'+side(people[0])+'　纵向 '+fmt(people[0][3])+'m':'共 '+points.length+' 个目标 · '+(n<4?'部分通道离线':'四路在线')
+ }
+ $('title').textContent=title;$('detail').textContent=detail;
+ $('guide').hidden=!liveView||n>0;
+ $('guideText').textContent=blocked?'在电脑切换至安卓板或 USB-CAN。':mismatch?'检查前后左右的雷达编号。':'接入雷达后，此页会自动显示目标。';
+ inner('online',n+' / 4<small>'+(liveView?'实测在线':'模拟在线')+'</small>');
+ inner('tabs',dirs.map((t,i)=>{
+  const on=live.includes(base+i),alert=people.some(p=>p[0]===base+i);
+  return '<button class="'+(dir===i?'sel ':'')+(alert?'alert':on?'up':'')+'" onclick="switchDir('+i+')"><i class="'+(alert?'warn':on?'ok':'')+'"></i>'+t+'雷达'+(liveView?'<small>ID '+(base+i)+' · '+(on?'在线':'离线')+'</small>':'')+'</button>'
+ }).join(''));
  inner('scale',[8,12,20].map(r=>'<button class="'+(r==range?'sel':'')+'" onclick="range='+r+';auto=false;refresh()">'+r+'m</button>').join(''));
  $('selected').textContent=p?dirs[dir]+'雷达  /  #'+p[1]+'  '+kinds[p[5]]+(dist(p)>range?' · 超量程':''):(live.includes(dir+base)?'当前通道无目标':'当前通道离线');
  $('selected').style.color=p?cols[p[5]]:mut;
  $('follow').textContent=auto?'自动跟随 · 开':'自动跟随 · 关';
  inner('stats',['纵向 / m','横向 / m','距离 / m','速度 / m/s'].map((t,i)=>'<div><small>'+t+'</small><b>'+(p?fmt([p[3],p[2],dist(p),p[4]][i]):'—')+'</b></div>').join(''));
  let list=people.concat(points.filter(p=>p[5]!=1));
- if(!listTouched)inner('list',list.map(q=>'<button class="'+(p==q?'sel':'')+'" onclick="switchDir('+(q[0]-base)+','+q[1]+')"><span style="color:'+cols[q[5]]+'">●　'+dirs[q[0]-base]+' #'+q[1]+'　'+kinds[q[5]]+'</span><b>'+side(q)+'　纵 '+fmt(q[3])+'m</b><span>'+fmt(dist(q))+'m ›</span></button>').join(''));
+ if(!listTouched||!list.length)inner('list',list.map(q=>'<button class="'+(p==q?'sel':'')+'" onclick="switchDir('+(q[0]-base)+','+q[1]+')"><span style="color:'+cols[q[5]]+'">●　'+dirs[q[0]-base]+' #'+q[1]+'　'+kinds[q[5]]+'</span><b>'+side(q)+'　纵 '+fmt(q[3])+'m</b><span>'+fmt(dist(q))+'m ›</span></button>').join(''));
  $('events').disabled=!events.length;$('events').textContent='疑似人抓拍  ('+events.length+')';$('save').disabled=!n;draw()
 }
 const ctx=$('plot').getContext('2d');
@@ -185,7 +289,7 @@ function draw(){
  for(let i=12;i<400;i+=20)for(let j=12;j<314;j+=20)dot(i,j,.7,'#183147');
  const online=frame&&frame.ids.includes(dir+base);
  text(dirs[dir]+'雷达   /   ID '+(dir+base),15,24,13,cyan,'left',600);
- text((frame&&frame.demo?'模拟数据':online?'LIVE':'离线')+'   '+(frame?viewTime:'--:--:--'),385,24,12,frame&&frame.demo?amber:online?'#56eabe':mut,'right');
+ text((source==='live'?(online?'实测在线':'实测离线'):(source==='local'?'本机模拟':'远端模拟')+' · 非实测')+'   '+(frame&&online?viewTime:'--:--:--'),385,24,12,source!=='live'?amber:online?'#56eabe':mut,'right');
  c.beginPath();c.moveTo(cx,cy);c.arc(cx,cy,r,mid-ang,mid+ang);c.closePath();
  let g=c.createRadialGradient(cx,cy,0,cx,cy,r);g.addColorStop(0,'#0d3340');g.addColorStop(1,'#081a28');c.fillStyle=g;c.fill();
  for(let i=range>12?4:2;i<=range;i+=range>12?4:2){
@@ -223,10 +327,10 @@ function draw(){
   else if(shown.length<=10||t[5]==1)text('#'+t[1],x,y-18,11,col);
   hits.push({x,y,t})
  }
- text(outside?outside+' 个目标超出视图':'目标 '+shown.length+'   /   '+range+' m',384,298,11,outside?amber:mut,'right');
+ text(outside?outside+' 个目标超出视图':'目标 '+(online?shown.length:'—')+'   /   '+range+' m',384,298,11,outside?amber:mut,'right');
  if(!online){
  c.fillStyle='#050e18ed';c.fillRect(124,139,152,34);
- text(frame?'未收到该路目标帧':'等待雷达数据',200,161,14,white)
+ text(source==='live'?'等待'+dirs[dir]+'雷达实测帧':frame?'未收到该路目标帧':'等待远端模拟',200,161,14,white)
  }
 }
 $('plot').onclick=e=>{let box=$('plot').getBoundingClientRect(),x=(e.clientX-box.left)*400/box.width,y=(e.clientY-box.top)*314/box.height;let near=hits.filter(h=>Math.hypot(h.x-x,h.y-y)<23).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];if(near)switchDir(dir,near.t[1])};
@@ -235,11 +339,11 @@ function capture(){
  c.fillStyle=dark;c.fillRect(0,0,400,428);c.drawImage($('plot'),0,0,400,314);
  c.fillStyle=white;c.font='bold 16px system-ui';c.fillText(p?'#'+p[1]+'   '+kinds[p[5]]+'   '+side(p)+'    纵向 '+fmt(p[3])+'m':'当前通道无目标',16,343);
  c.fillStyle=mut;c.font='13px system-ui';c.fillText((p?'距离 '+fmt(dist(p))+'m    速度 '+fmt(p[4])+'m/s     ':'')+new Date().toLocaleDateString(),16,371);
- c.fillStyle=frame&&frame.demo?amber:cyan;c.fillText((frame&&frame.demo?'模拟数据 · 非实测':'SR71 雷达')+'   /   仅为运动推断，不能确认身份',16,403);return canvas.toDataURL()
+ c.fillStyle=frame&&frame.demo?amber:cyan;c.fillText((frame&&frame.demo?'模拟数据 · 非实测':'SR71 雷达实测')+'   /   仅为运动推断，不能确认身份',16,403);return canvas.toDataURL()
 }
 function shot(i){if(!events.length)return;$('image').src=events[i].img;inner('hist',events.map((e,j)=>'<button class="'+(i==j?'sel':'')+'" onclick="shot('+j+')">'+e.time+' '+e.desc+'</button>').join(''));if(!$('review').open)$('review').showModal()}
 function storeShot(img){if(window.Monitor){Monitor.save(img);return}
  const a=document.createElement("a");a.download="SR71-demo-"+Date.now()+".png";a.href=img;a.click()}
-setInterval(()=>{if(frame&&!demoTimer&&Date.now()-lastRx>1600)lost('数据超时 · 等待新数据')},300)
+setInterval(()=>{if(remoteFrame&&Date.now()-remoteAt>1600)lost('数据超时 · 等待新数据')},300)
 refresh()
 </script></html>
