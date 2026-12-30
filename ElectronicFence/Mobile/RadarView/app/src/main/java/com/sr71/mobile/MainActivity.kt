@@ -44,9 +44,14 @@ class MainActivity : Activity() {
         web.loadDataWithBaseURL("https://radar.invalid/", assets.open("radar.html").bufferedReader().use { it.readText() }, "text/html", "utf-8", null)
     }
 
-    private fun wifi(): Network? {
+    private fun wifi(destination: InetAddress? = null): Network? {
         val cm = getSystemService(ConnectivityManager::class.java)
-        return cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
+        return cm.allNetworks.firstOrNull { net ->
+            cm.getNetworkCapabilities(net)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true &&
+                (destination == null || cm.getLinkProperties(net)?.routes?.any { route ->
+                    !route.isDefaultRoute && !route.hasGateway() && route.matches(destination)
+                } == true)
+        }
     }
     inner class Bridge {
         @JavascriptInterface fun simulation(index: Int): String {
@@ -112,8 +117,8 @@ class MainActivity : Activity() {
             if (addr == null) { show("lost('请填写局域网 IPv4 地址')"); return@thread }
             while (epoch == token) {
                 try {
-                    val network = wifi() ?: throw IOException()
-                    network.socketFactory.createSocket().use { s ->
+                    // A phone hosting the hotspot has a local tethering route, often no Wi-Fi client Network.
+                    (wifi(addr)?.socketFactory?.createSocket() ?: Socket()).use { s ->
                         if (epoch != token) return@thread
                         socket = s
                         s.soTimeout = 1800

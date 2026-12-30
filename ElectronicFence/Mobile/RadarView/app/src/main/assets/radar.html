@@ -41,8 +41,8 @@ dialog{margin:auto;background:#0d1a26;color:#eef7ff;border:1px solid #264056;bor
 <div id="actions" class="row"><button onclick="shot(0)" id="events">疑似人抓拍</button><button id="save" onclick="storeShot(capture())">保存雷达图</button></div>
 <div id="foot">按速度与轨迹推断，静止人员可能漏报。<br>横向以所选雷达为准，左负右正。仅供观察。</div>
 <dialog id="config"><div class="row"><h3>连接雷达</h3><button class="x" onclick="$('config').close()">×</button></div>
-<p>手机连接电脑热点，启动电脑雷达转发器。也可直接输入同一局域网内安卓板的共享地址。</p>
-<label>电脑或安卓板 IP<input id="host" placeholder="热点网关地址" inputmode="decimal"></label>
+<p>手机或电脑均可开热点。另一端连入后，填写电脑转发器窗口显示的 IP 和连接码。也可填写同一局域网内安卓板的共享地址。</p>
+<label>电脑或安卓板 IP<input id="host" placeholder="输入电脑或安卓板的局域网 IP" inputmode="decimal"></label>
 <label>8 位连接码<input id="pin" placeholder="查看发送端显示的连接码" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label>
 <label>通道编号 · 前 / 后 / 左 / 右<select id="map"><option value="1">1 / 2 / 3 / 4　新版四雷达</option><option value="0">0 / 1 / 2 / 3　旧版编号</option></select></label>
 <p id="message"></p><div class="row"><button onclick="stopAll()">断开</button><button class="main" onclick="connectNow()">连接</button></div>
@@ -50,7 +50,7 @@ dialog{margin:auto;background:#0d1a26;color:#eef7ff;border:1px solid #264056;bor
 <dialog id="review"><div class="row"><h3>疑似行人抓拍</h3><button class="x" onclick="$('review').close()">×</button></div><div id="hist"></div><img id="image"><div class="row"><button class="main" onclick="storeShot($('image').src)">保存到相册</button></div></dialog>
 <script>
 const $=id=>document.getElementById(id),dirs=['前','后','左','右'],kinds=['固定物','疑似人','疑似车'],cols=['#4caf50','#ff9800','#c477de'],cyan='#00e5ff',amber='#ffab42',dark='#07131f',mut='#91abc1',white='#edf6fc';
-let scene=0,base=1,dir=0,range=12,auto=true,selectedId=-1,frame=null,points=[],people=[],trail=new Map(),events=[],hits=[],demoTimer=0,lastRx=0,reason='请先连接电脑热点，再点右上角连接设备',viewTime='',seen=new Map(),prevCapture=0;
+let scene=0,base=1,dir=0,range=12,auto=true,selectedId=-1,frame=null,points=[],people=[],trail=new Map(),events=[],hits=[],demoTimer=0,lastRx=0,reason='手机和电脑连入同一热点，再点右上角连接设备',viewTime='',seen=new Map(),prevCapture=0;
 const fmt=n=>n.toFixed(1),dist=p=>Math.hypot(p[2],p[3]),clock=()=>new Date().toTimeString().slice(0,8), key=p=>p[0]+'-'+p[1],side=p=>Math.abs(p[2])<.05?'居中':(p[2]<0?'左':'右')+fmt(Math.abs(p[2]))+'m';
 function setup(){
  if(!window.Monitor){demo((scene+1)%4);return}
