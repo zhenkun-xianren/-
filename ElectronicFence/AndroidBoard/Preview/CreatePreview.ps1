@@ -32,15 +32,6 @@ $launch=@'
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        // Keep per-channel state available to screen readers without covering the radar.
-        stopPreview.onPreviewChanged = { state ->
-            switchButtons.forEach { (ch, button) ->
-                val person = if (state.personAlarm(ch.sensorId, present = true)) "开" else "关"
-                val item = if (state.stationaryAlarm(ch.sensorId, present = true)) "开" else "关"
-                val output = if (ch.enabled) "开" else "关"
-                button.contentDescription = "${ch.name} $output，检测人 $person，检测静止物品 $item"
-            }
-        }
         buildUi()
         tvClock.text = clockFmt.format(Date())
         tvCanInfo.text = "演示 · 未接硬件"

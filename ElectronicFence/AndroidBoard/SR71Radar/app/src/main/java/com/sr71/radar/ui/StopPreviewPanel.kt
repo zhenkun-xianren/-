@@ -16,7 +16,10 @@ import android.widget.TextView
 import android.widget.ToggleButton
 
 /** Local visual preview only. Neither toggle is bound to an alarm, PLC, relay or preference. */
-internal class StopPreviewPanel(context: Context) : LinearLayout(context) {
+internal class StopPreviewPanel(
+    context: Context,
+    private val onPreviewChanged: (DetectionPreview) -> Unit,
+) : LinearLayout(context) {
     companion object {
         // Same pixel units as the board's existing video column.
         const val HEIGHT = 98
@@ -31,7 +34,6 @@ internal class StopPreviewPanel(context: Context) : LinearLayout(context) {
         typeface = Typeface.DEFAULT_BOLD
     }
     private var enabledOutputs = emptyMap<Int, String>()
-    var onPreviewChanged: ((DetectionPreview) -> Unit)? = null
 
     // The cyan display selector does not affect which channels can participate.
     fun showOutputs(enabled: Map<Int, String>) {
@@ -44,7 +46,7 @@ internal class StopPreviewPanel(context: Context) : LinearLayout(context) {
     }
 
     private fun publishPreview() {
-        onPreviewChanged?.invoke(DetectionPreview(enabledOutputs.keys, person.isChecked, stationary.isChecked))
+        onPreviewChanged(DetectionPreview(enabledOutputs.keys, person.isChecked, stationary.isChecked))
     }
 
     init {

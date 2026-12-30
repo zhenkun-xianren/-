@@ -149,10 +149,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var videoFront: VideoPane
     private lateinit var videoRear: VideoPane
     private lateinit var rightCol: LinearLayout
-    private val stopPreview by lazy { StopPreviewPanel(this) }
     private lateinit var fullLayer: FrameLayout
     private val showButtons = mutableMapOf<RadarChannel, Button>()
     private val switchButtons = mutableMapOf<RadarChannel, Button>()
+    private val stopPreview by lazy {
+        StopPreviewPanel(this) { state ->
+            switchButtons.forEach { (ch, button) ->
+                button.contentDescription = state.describeOutput(ch.sensorId, ch.name)
+            }
+        }
+    }
     private var stConn: TextView? = null
     private var stFw: TextView? = null
     private var stCfg: TextView? = null
