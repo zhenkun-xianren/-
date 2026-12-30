@@ -82,7 +82,7 @@ class EngineTest {
         Clip(listOf(e.shot(30)),mapOf(Tag(30,2,1) to "是人",Tag(30,2,-1) to "有人无点"),2).write(out)
         val records=out.toString().trim().lines()
         assertEquals(6,records.size)
-        assertTrue(records.all {it.split(',').size==19})
+        assertTrue(records.all {it.split(',').size==28})
         assertTrue(out.toString().contains("是人,0100010000000000,019D340081200080"))
         assertTrue(out.toString().contains("有人无点"))
     }

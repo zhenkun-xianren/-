@@ -14,6 +14,7 @@ import kotlin.concurrent.thread
 class MainActivity : Activity() {
     private lateinit var view: Monitor
     private val timer=Handler(Looper.getMainLooper())
+    private val simulated=setOf("demo","forward","reverse","turn")
     private var engine=Engine("can0")
     private var reader:CanReader?=null
     private var mirror:RadarMirror?=null
@@ -24,7 +25,7 @@ class MainActivity : Activity() {
         override fun run() {
             if(!started)return
             val now=SystemClock.elapsedRealtime()
-            if(engine.source=="demo")engine.demo(sequence++,now)
+            if(engine.source in simulated)engine.demo(sequence++,now)
             view.update(engine.shot(now),reader?.status?:"行人走停演示",mirror?.state)
             timer.postDelayed(this,100)
         }
@@ -60,14 +61,15 @@ class MainActivity : Activity() {
         closeSource()
         engine=Engine(kind)
         sequence=0
-        view.clearLive()
-        if(kind!="demo") reader=CanReader(kind.last()-'0',engine).also{it.start()}
+        view.clearLive(if(kind=="reverse")2 else 1)
+        if(kind !in simulated) reader=CanReader(kind.last()-'0',engine).also{it.start()}
         tick.run()
     }
     internal fun sourceMenu() {
-        val kinds=listOf("can0","can1","demo")
+        val kinds=listOf("can0","can1","demo","forward","reverse","turn")
         AlertDialog.Builder(this).setTitle("数据来源  ·  切换后关闭共享")
-            .setItems(arrayOf("实测    can0    ·    只读","实测    can1    ·    只读","模拟    行走、停留、车辆及断流")) {_,i->
+            .setItems(arrayOf("实测    can0    ·    只读","实测    can1    ·    只读","模拟    行人走停与断流",
+                "模拟    叉车前进 · 同速行人","模拟    叉车倒车 · 后方行人","模拟    叉车转向 · 背景冲突")) {_,i->
                 if(kinds[i]!=engine.source) leaveClip {startSource(kinds[i])}
             }.setNegativeButton("取消",null).show()
     }
@@ -85,7 +87,7 @@ class MainActivity : Activity() {
     internal fun shareMenu(){
         val current=mirror
         if(current!=null) {
-            val mode=if(engine.source=="demo")"模拟报文" else "实测报文"
+            val mode=if(engine.source in simulated)"模拟报文" else "实测报文"
             AlertDialog.Builder(this).setTitle("局域网共享  ·  "+current.state)
                 .setMessage("板端地址    "+current.host.hostAddress+"    /    38771\n八位连接码    "+current.code+
                     "\n\n"+mode+"    ·    仅限可信局域网\n电脑选择「安卓板 · 局域网中继」，或用手机手动直连。一次连接一台。\n共享实时目标，回看和人工标注不外发。")

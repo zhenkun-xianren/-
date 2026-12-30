@@ -39,6 +39,15 @@ class InteropTest {
                 assertTrue(reader.login(input,sock.getOutputStream(),mirror.code))
                 assertTrue(reader.read(input,300L).demo)
             }
+            for(mode in listOf("forward","reverse","turn")) {
+                val src=Engine(mode)
+                repeat(52){src.demo(it,it*100L)}
+                val forklift=src.shot(5100)
+                val parsed=FrameReader().read(DataInputStream(forklift.packet().inputStream()),5100)
+                assertTrue(parsed.demo)
+                assertEquals(listOf(1,2,3,4),parsed.online)
+                assertEquals(forklift.samples.values.sumOf{it.hits.size},parsed.points.size)
+            }
             val raw=Engine("can0")
             val channel=shot.samples.getValue(1)
             raw.accept(0x61A,channel.header,0)

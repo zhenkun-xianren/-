@@ -26,6 +26,10 @@ object HudStyle {
     val DANGER_DARK = Color.parseColor("#8C0F28")
 
     val LABEL_COLORS = mapOf(
+        "停留待核" to Color.parseColor("#FFCF65"),
+        "随背景" to Color.parseColor("#80B5EA"),
+        "待确认" to Color.parseColor("#E3D1AB"),
+        "快速目标" to Color.parseColor("#C49BFF"),
         Sr71Analysis.LABEL_STATIC to Color.parseColor("#4CAF50"),
         Sr71Analysis.LABEL_PERSON to Color.parseColor("#FF9800"),
         Sr71Analysis.LABEL_CAR to Color.parseColor("#AB47BC"),

@@ -43,7 +43,7 @@ internal class Monitor(private val activity:MainActivity):View(activity) {
     private val warm=0xff402f1e.toInt()
     private fun color(label:String)=HudStyle.LABEL_COLORS[label]?:text
     init {isClickable=true;isFocusable=true}
-    fun clearLive(){live.clear();if(!inReview){selected=null;sensor=1}}
+    fun clearLive(direction:Int){live.clear();if(!inReview){selected=null;sensor=direction}}
     fun update(shot:Shot,status:String,link:String?){
         live.add(shot)
         while(live.size>301 || live.first().time<shot.time-30000) live.removeAt(0)
@@ -121,7 +121,7 @@ internal class Monitor(private val activity:MainActivity):View(activity) {
         if(shot!=null){
             val sample=shot.samples[sensor]
             val rows=sample?.hits.orEmpty().sortedBy{it.target.range}
-            val hit=rows.find{it.id==selected}?:rows.firstOrNull{it.trial(hold)=="疑似人"}?:rows.firstOrNull()
+            val hit=rows.find{it.id==selected}?:rows.firstOrNull{it.trial(hold)=="疑似人"}?:rows.firstOrNull{it.trial(hold)==PAUSED}?:rows.firstOrNull()
             header(shot)
             chart(shot,rows,hit)
             compare(shot,rows,hit)
@@ -146,7 +146,7 @@ internal class Monitor(private val activity:MainActivity):View(activity) {
         paint.shader=null
         label("电子围栏",16f,19f,16f,gold,true)
         label("SR71  77GHz   毫米波雷达  ×4    ·    CAN    ·    只读观测",16f,40f,11f,HudStyle.TXT_DIM)
-        label("矿用机车雷达观测系统",625f,28f,20f,text,true,true)
+        label("叉车雷达观测系统",625f,28f,20f,text,true,true)
         for((i,r) in listOf(8,12,20).withIndex()){
             pill(749f+94*i,12f,88f,32f,r.toString()+"M",range==r){range=r}
         }
@@ -208,16 +208,26 @@ internal class Monitor(private val activity:MainActivity):View(activity) {
             val y=58f+(if(backwards)90f else 540f)+(p.target.distLong*scale*(if(backwards)1 else -1)).toFloat()
             action(x-26,y-26,52f,52f){selected=p.id}
         }
+        val scene=when(f.source){
+            "forward"->"叉车前进"
+            "reverse"->"叉车倒车"
+            "turn"->"叉车转向"
+            else->"行人走停"
+        }
         val words=when{
             inReview->"片段回看   ·   "+(if(f.demo)"模拟" else "实测")
-            f.demo->"模拟演示   ·   行走 / 停留"
+            f.demo->"模拟   ·   "+scene
             else->f.source+"   ·   "+portInfo
         }
         label(words,643f,87f,15f,if(f.demo || inReview)gold else cyan,true,true,261f)
-        for((i,n) in listOf("疑似人","固定物","疑似车").withIndex()){
+        val ref=f.reference
+        val moving=ref.active
+        val state=when{ref.turning->"转向待核   ·   "+ref.sensors+" 路一致"; moving->"背景补偿中   ·   "+ref.sensors+" 路  "+ref.supporting+" 点";else->"未补偿   ·   "+ref.reason}
+        val legend=(listOf("疑似人")+visible.map{it.trial(hold)}).distinct().take(4)
+        for((i,n) in legend.withIndex()){
             dot(40f+i*99,655f,5f,color(n));label(n,53f+i*99,655f,15f,sub)
         }
-        label("点选目标查看详情   ·   图中显示试验分类",477f,655f,14f,sub,maxWidth=302f)
+        label(state,619f,655f,16f,if(moving)cyan else if(ref.turning)gold else sub,true,true,312f)
         box(0f,688f,1280f,112f,bar,0,0f)
         label("显示",12f,716f,13f,sub)
         label("状态",299f,716f,13f,sub)
@@ -253,7 +263,7 @@ internal class Monitor(private val activity:MainActivity):View(activity) {
         button("上一点",1082f,76f,81f,40f,sub,raised,rows.size>1){selected=rows[(rows.indexOf(hit)-1+rows.size)%rows.size].id}
         button("下一点",1172f,76f,84f,40f,sub,raised,rows.size>1){selected=rows[(rows.indexOf(hit)+1)%rows.size].id}
         line(836f,126f,1256f,126f)
-        val titles=listOf("横向 / m","纵向 / m","距离 / m","速度 / m/s")
+        val titles=listOf("横向 / m","纵向 / m","距离 / m","相对速度 m/s")
         val values=if(t==null)List(4){"—"} else listOf(num(t.distLat),num(t.distLong),num(t.range),num(hit.speed,2))
         for(i in 0..3){
             label(titles[i],836f+109*i,146f,14f,sub)
@@ -271,10 +281,24 @@ internal class Monitor(private val activity:MainActivity):View(activity) {
             label(n,x+14,254f,23f,ink,true)
             if(changed)label("有差异",x+128,254f,14f,gold,true)
         }
+        val prediction=hit?.prediction
+        val speedText=prediction?.relative?.let{"相对背景 "+num(it,2)+" m/s    "}.orEmpty()
         val hint=when {
-            alt!=original -> "原版转为固定物约 "+num((hit?.stopped?:0L)/1000.0)+" 秒，试验仍显示疑似人"
-            hold==0 -> "已关闭停留试验，使用原版结果。"
-            else -> "连续 3 次判为疑似人后，短暂停下时延长显示。"
+            hit==null -> if(sample==null)"等待完整目标数据，离线不表示无人。" else "当前方向没有目标点。"
+            f.reference.turning && prediction!=null -> "多路呈转动特征，目标保留，人员身份待确认"
+            alt==PAUSED -> "曾有行走迹象，仍有回波。请核对停留人员。"
+            prediction!=null && alt=="疑似人" && prediction.sinceWalk!=null ->
+                "此前有行走迹象，暂留 "+num(prediction.sinceWalk/1000.0)+" / "+hold+" 秒"
+            prediction!=null -> speedText+when(alt) {
+                BACKGROUND -> "与背景同动，可能有静止人员"
+                UNCERTAIN -> "证据不足，保留目标待确认"
+                FAST -> "移动较快，类别不确定"
+                else -> "连续位移符合行走特征"
+            }
+            alt!=original -> "原版转为固定物约 "+num((hit.stopped?:0L)/1000.0)+" 秒，暂留疑似人"
+            f.reference.active -> "该方向等待新测量，暂用原版判断"
+            hold==0 -> "未启用停留延长，当前按原版判断"
+            else -> "背景未补偿，使用原版判断与短暂停留"
         }
         label(hint,836f,299f,15f,if(alt!=original)gold else sub,maxWidth=419f)
         label("短暂停留",836f,369f,17f,text,true)
@@ -299,8 +323,8 @@ internal class Monitor(private val activity:MainActivity):View(activity) {
             }
         }
         if(stats.labelled>0){
-            label("分类错误    原版 "+stats.originalErrors+" 条    /    试验 "+stats.trialErrors+" 条",836f,533f,17f,cyan,true)
-            label("只统计已标目标，无点单列。再点可取消标注。",836f,559f,14f,sub,maxWidth=417f)
+            label("判人错误   原版 "+stats.originalErrors+"  /  试验 "+stats.trialErrors+"      未定类 "+stats.undecided,836f,533f,17f,cyan,true,maxWidth=419f)
+            label("已标为人的目标若未提示为人，计入漏判。",836f,559f,14f,sub,maxWidth=417f)
         }else label(if(inReview)"再点取消标注。导出 CSV 可保留数据和标签。" else "标注时自动暂停画面，后台继续采集。",836f,546f,15f,sub,maxWidth=417f)
         label("数据来源",821f,605f,15f,text,true)
         label(if(f.demo)"模拟数据  ·  未连接硬件" else "仅接收雷达数据  ·  无控制输出",985f,605f,14f,

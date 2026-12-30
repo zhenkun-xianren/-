@@ -101,6 +101,32 @@ class MonitorUiTest {
     source(0)
     assertTrue((get("live") as List<*>).all{!(it as Shot).demo && it.samples.isEmpty()})
     draw("07-BackToLive")
+    tap(883,27)
+    source(3)
+    waitFor(2300);draw("08-Forward")
+    val forward=(get("live") as List<*>).last() as Shot
+    assertTrue(forward.reference.active)
+    assertTrue(forward.demo)
+    assertEquals("疑似人",forward.samples.getValue(1).hits.single{it.id==7}.trial(2))
+    tap(1094,369)
+    waitFor(2400);draw("09-StopHold")
+    val stopped=(get("live") as List<*>).last() as Shot
+    assertEquals("疑似人",stopped.samples.getValue(1).hits.single{it.id==7}.trial(2))
+    waitFor(1100);draw("10-StopExpired")
+    val afterHold=(get("live") as List<*>).last() as Shot
+    assertEquals("停留待核",afterHold.samples.getValue(1).hits.single{it.id==7}.trial(2))
+    File(dir,"Forklift.csv").bufferedWriter().use {writer->
+        val frames=(get("live") as List<*>).filterIsInstance<Shot>()
+        Clip(frames,emptyMap(),2).write(writer)
+    }
+    source(4);waitFor(2600);draw("11-Reverse")
+    assertEquals(2,get("sensor"))
+    assertTrue((get("hud") as com.sr71.radar.ui.RadarHudView).dirDown)
+    source(5);waitFor(3500);draw("12-Turn")
+    assertFalse(((get("live") as List<*>).last() as Shot).reference.active)
+    assertTrue(((get("live") as List<*>).last() as Shot).reference.turning)
+    source(0);waitFor(200)
+    assertTrue((get("live") as List<*>).all{!(it as Shot).demo && it.samples.isEmpty()})
     tap(1168,650)
     assertTrue(ShadowAlertDialog.getLatestAlertDialog().isShowing)
     ctl.pause().stop().destroy()
