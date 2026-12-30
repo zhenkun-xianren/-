@@ -3,11 +3,15 @@ package com.sr71.radar
 import com.sr71.radar.config.AppConfig
 import com.sr71.radar.service.WatchdogService
 
+import android.app.ActivityManager
 import android.app.AlarmManager
 import android.app.Application
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.Process
+import android.util.Log
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -34,7 +38,29 @@ class App : Application() {
         AppConfig.load(this)
         if (!AppConfig.configured) return
         installCrashGuard()
-        WatchdogService.ensureRunning(this)
+        // :wd 也会执行 Application 初始化，只有主进程从这里请求启动守护服务。
+        if (isCurrentProcessMain()) {
+            WatchdogService.ensureRunning(this)
+        }
+    }
+
+    private fun isCurrentProcessMain(): Boolean {
+        val currentName = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                Application.getProcessName()
+            } else {
+                val pid = Process.myPid()
+                val manager = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                manager?.runningAppProcesses?.firstOrNull { it.pid == pid }?.processName
+            }
+        } catch (_: RuntimeException) {
+            null
+        }
+        if (currentName.isNullOrBlank()) {
+            Log.w("SR71WD", "无法识别当前进程 (pid=${Process.myPid()})，跳过 App 的看门狗启动请求")
+            return false
+        }
+        return currentName == applicationInfo.processName
     }
 
     private fun installCrashGuard() {
