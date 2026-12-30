@@ -1,4 +1,4 @@
-package com.sr71.radar
+package com.sr71.radar.data
 
 import java.io.File
 import java.text.SimpleDateFormat

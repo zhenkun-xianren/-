@@ -1,4 +1,6 @@
-package com.sr71.radar
+package com.sr71.radar.control
+
+import com.sr71.radar.protocol.Sr71Protocol
 
 import java.util.ArrayDeque
 import kotlin.math.hypot

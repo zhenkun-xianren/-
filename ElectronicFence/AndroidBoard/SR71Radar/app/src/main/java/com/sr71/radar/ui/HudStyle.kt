@@ -1,4 +1,6 @@
-package com.sr71.radar
+package com.sr71.radar.ui
+
+import com.sr71.radar.control.Sr71Analysis
 
 import android.graphics.Canvas
 import android.graphics.Color

@@ -16,7 +16,7 @@
 
 extern "C"
 JNIEXPORT jint JNICALL
-Java_com_sr71_radar_SocketCan_socketcanOpen(JNIEnv *env, jobject thiz, jstring canx) {
+Java_com_sr71_radar_driver_SocketCan_socketcanOpen(JNIEnv *env, jobject thiz, jstring canx) {
     int fd;
     struct ifreq ifr;
     struct sockaddr_can addr;
@@ -55,13 +55,13 @@ Java_com_sr71_radar_SocketCan_socketcanOpen(JNIEnv *env, jobject thiz, jstring c
 
 extern "C"
 JNIEXPORT jint JNICALL
-Java_com_sr71_radar_SocketCan_socketcanClose(JNIEnv *env, jobject thiz, jint fd) {
+Java_com_sr71_radar_driver_SocketCan_socketcanClose(JNIEnv *env, jobject thiz, jint fd) {
     return close(fd);
 }
 
 extern "C"
 JNIEXPORT jint JNICALL
-Java_com_sr71_radar_SocketCan_socketcanWrite(JNIEnv *env, jobject thiz, jint fd,
+Java_com_sr71_radar_driver_SocketCan_socketcanWrite(JNIEnv *env, jobject thiz, jint fd,
                                              jlong canid, jlong eff, jlong rtr,
                                              jint len, jbyteArray data) {
     struct can_frame frame;
@@ -83,7 +83,7 @@ Java_com_sr71_radar_SocketCan_socketcanWrite(JNIEnv *env, jobject thiz, jint fd,
 
 extern "C"
 JNIEXPORT jlongArray JNICALL
-Java_com_sr71_radar_SocketCan_socketcanRead(JNIEnv *env, jobject thiz, jint fd) {
+Java_com_sr71_radar_driver_SocketCan_socketcanRead(JNIEnv *env, jobject thiz, jint fd) {
     struct can_frame frame;
     int nbytes = read(fd, &frame, sizeof(struct can_frame));
     if (nbytes <= 0) {

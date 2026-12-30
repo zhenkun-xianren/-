@@ -1,4 +1,7 @@
-package com.sr71.radar
+package com.sr71.radar.communication
+
+import com.sr71.radar.driver.SerialPort
+import com.sr71.radar.protocol.PpiProtocol
 
 /**
  * 西门子 S7-200 PPI 主站：平板通过 485 主动写 PLC 的 M0.0～M0.3。

@@ -1,4 +1,4 @@
-package com.sr71.radar
+package com.sr71.radar.communication
 
 import java.io.*
 import java.net.*

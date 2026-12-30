@@ -1,4 +1,4 @@
-package com.sr71.radar
+package com.sr71.radar.driver
 
 /**
  * SocketCAN JNI 接口（Linux 内核 PF_CAN 原生接口）。

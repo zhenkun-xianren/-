@@ -60,7 +60,7 @@ extern "C" {
 
 // 初始化：传入 rknn 模型字节，返回上下文句柄（0=失败）
 JNIEXPORT jlong JNICALL
-Java_com_sr71_radar_RknnEngine_nativeInit(JNIEnv* env, jclass, jbyteArray model) {
+Java_com_sr71_radar_ai_RknnEngine_nativeInit(JNIEnv* env, jclass, jbyteArray model) {
     if (!loadRknn()) return 0;
     jsize len = env->GetArrayLength(model);
     std::vector<char> buf(len);
@@ -78,7 +78,7 @@ Java_com_sr71_radar_RknnEngine_nativeInit(JNIEnv* env, jclass, jbyteArray model)
 // 推理：rgb = uint8 NHWC（w*h*3），outFloats 接收输出 0 的 float 数据
 // 返回输出 float 个数，负数=失败
 JNIEXPORT jint JNICALL
-Java_com_sr71_radar_RknnEngine_nativeRun(JNIEnv* env, jclass, jlong ctx,
+Java_com_sr71_radar_ai_RknnEngine_nativeRun(JNIEnv* env, jclass, jlong ctx,
                                          jbyteArray rgb, jint w, jint h,
                                          jfloatArray outFloats) {
     if (!ctx) return -1;
@@ -115,7 +115,7 @@ Java_com_sr71_radar_RknnEngine_nativeRun(JNIEnv* env, jclass, jlong ctx,
 }
 
 JNIEXPORT void JNICALL
-Java_com_sr71_radar_RknnEngine_nativeRelease(JNIEnv*, jclass, jlong ctx) {
+Java_com_sr71_radar_ai_RknnEngine_nativeRelease(JNIEnv*, jclass, jlong ctx) {
     if (ctx) p_destroy((rknn_context)ctx);
 }
 

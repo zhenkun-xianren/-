@@ -17,7 +17,7 @@ static speed_t baud_constant(jint baud) {
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_sr71_radar_SerialPort_nativeOpen(JNIEnv *env, jobject, jstring device, jint baud) {
+Java_com_sr71_radar_driver_SerialPort_nativeOpen(JNIEnv *env, jobject, jstring device, jint baud) {
     speed_t speed = baud_constant(baud);
     if (!speed) return -EINVAL;
 
@@ -49,7 +49,7 @@ Java_com_sr71_radar_SerialPort_nativeOpen(JNIEnv *env, jobject, jstring device, 
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_sr71_radar_SerialPort_nativeRead(JNIEnv *env, jobject, jint fd,
+Java_com_sr71_radar_driver_SerialPort_nativeRead(JNIEnv *env, jobject, jint fd,
                                           jbyteArray data, jint timeoutMs) {
     jsize size = env->GetArrayLength(data);
     if (size <= 0) return 0;
@@ -67,7 +67,7 @@ Java_com_sr71_radar_SerialPort_nativeRead(JNIEnv *env, jobject, jint fd,
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_sr71_radar_SerialPort_nativeWrite(JNIEnv *env, jobject, jint fd, jbyteArray data) {
+Java_com_sr71_radar_driver_SerialPort_nativeWrite(JNIEnv *env, jobject, jint fd, jbyteArray data) {
     jsize size = env->GetArrayLength(data);
     jbyte *buf = env->GetByteArrayElements(data, nullptr);
     jsize done = 0;
@@ -85,11 +85,11 @@ Java_com_sr71_radar_SerialPort_nativeWrite(JNIEnv *env, jobject, jint fd, jbyteA
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_sr71_radar_SerialPort_nativeFlushInput(JNIEnv *, jobject, jint fd) {
+Java_com_sr71_radar_driver_SerialPort_nativeFlushInput(JNIEnv *, jobject, jint fd) {
     return tcflush(fd, TCIFLUSH) == 0 ? 0 : -errno;
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_sr71_radar_SerialPort_nativeClose(JNIEnv *, jobject, jint fd) {
+Java_com_sr71_radar_driver_SerialPort_nativeClose(JNIEnv *, jobject, jint fd) {
     return close(fd) == 0 ? 0 : -errno;
 }

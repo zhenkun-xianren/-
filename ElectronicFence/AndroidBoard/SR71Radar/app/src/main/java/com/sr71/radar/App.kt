@@ -1,5 +1,8 @@
 package com.sr71.radar
 
+import com.sr71.radar.config.AppConfig
+import com.sr71.radar.service.WatchdogService
+
 import android.app.AlarmManager
 import android.app.Application
 import android.app.PendingIntent

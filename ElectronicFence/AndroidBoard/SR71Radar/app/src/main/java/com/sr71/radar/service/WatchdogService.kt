@@ -1,4 +1,7 @@
-package com.sr71.radar
+package com.sr71.radar.service
+
+import com.sr71.radar.config.AppConfig
+import com.sr71.radar.MainActivity
 
 import android.app.ActivityManager
 import android.app.Notification

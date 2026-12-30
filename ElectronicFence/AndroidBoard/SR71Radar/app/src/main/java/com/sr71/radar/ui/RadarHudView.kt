@@ -1,4 +1,7 @@
-package com.sr71.radar
+package com.sr71.radar.ui
+
+import com.sr71.radar.control.Sr71Analysis
+import com.sr71.radar.protocol.Sr71Protocol
 
 import android.annotation.SuppressLint
 import android.content.Context

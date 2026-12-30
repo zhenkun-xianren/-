@@ -1,4 +1,4 @@
-package com.sr71.radar
+package com.sr71.radar.protocol
 
 /** S7-200 PPI 单主站写位报文。M 区地址按位偏移，M0.3 的地址就是 3。 */
 object PpiProtocol {

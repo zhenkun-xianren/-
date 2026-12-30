@@ -1,4 +1,9 @@
-package com.sr71.radar
+package com.sr71.radar.ui
+
+import com.sr71.radar.ai.AiDet
+import com.sr71.radar.ai.AiNames
+import com.sr71.radar.ai.PoseDefs
+import com.sr71.radar.ai.PosePerson
 
 import android.content.Context
 import android.graphics.Bitmap

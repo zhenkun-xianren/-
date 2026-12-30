@@ -36,12 +36,12 @@
 
         <!-- 看门狗：独立进程，主进程 native 崩溃时被杀死，由它负责拉回 -->
         <service
-            android:name=".WatchdogService"
+            android:name=".service.WatchdogService"
             android:exported="false"
             android:process=":wd" />
 
         <receiver
-            android:name=".BootReceiver"
+            android:name=".service.BootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

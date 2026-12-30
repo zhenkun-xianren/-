@@ -1,4 +1,4 @@
-package com.sr71.radar
+package com.sr71.radar.data
 
 import android.media.MediaCodec
 import android.media.MediaFormat

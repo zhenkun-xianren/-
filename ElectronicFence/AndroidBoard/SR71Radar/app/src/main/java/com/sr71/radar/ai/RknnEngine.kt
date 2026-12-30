@@ -1,4 +1,4 @@
-package com.sr71.radar
+package com.sr71.radar.ai
 
 import android.graphics.Bitmap
 
