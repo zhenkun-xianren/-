@@ -22,7 +22,17 @@ internal static class BridgeTest {
             using(var payload=new MemoryStream()){s.CopyTo(payload);return payload.ToArray();}
         }
     }
-    public static void Main(){
+    public static void Main(string[] args){
+        if(args.Length==3 && args[0]=="--auto"){
+            HotspotLink.TestPort=int.Parse(args[1]);
+            HotspotLink.TestFolder=args[2];
+            using(var bridge=new Bridge(null,0,0,null,null)){
+                Console.WriteLine(bridge.Code);
+                Console.Out.Flush();
+                Console.ReadLine();
+            }
+            return;
+        }
         var ip=IPAddress.Loopback;
         Require(!Wire.Private(IPAddress.Parse("192.168.1.1")),"loopback only");
         using(var bridge=new Bridge(ip,0,0,null,null)){

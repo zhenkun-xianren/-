@@ -14,7 +14,7 @@ internal sealed class RadarWindow:Form {
     ComboBox bind,source,scene;
     TextBox host,pin;
     Label address,readout,detail,code,labelScene,labelHost,labelPin,installHint;
-    Button toggle,download;
+    Button toggle,download,forget;
     Bridge session;
     ApkShare share;
     readonly Timer timer=new Timer();
@@ -45,12 +45,18 @@ internal sealed class RadarWindow:Form {
           .SelectMany(n=>n.GetIPProperties().UnicastAddresses.Where(x=>Wire.Private(x.Address))
             .Select(x=>x.Address+"    "+n.Name))
           .OrderBy(x=>x.StartsWith("192.168.137.1 ")?0:x.Contains("*")?1:2).ToArray();
+        bind.Items.Add("自动连接手机   ·   电脑接入手机热点");
         bind.Items.AddRange(ips);
-        if(ips.Length>0)bind.SelectedIndex=0;
-        detail.Text=ips.Length==0?"请先打开 Windows 移动热点，然后刷新。":"请选择移动热点对应的本机地址，再启动转发。";
+        bind.SelectedIndex=0;
+        detail.Text="自动模式会跟随手机热点地址。手动模式请选具体网卡。";
     }
     IPAddress Address(){
         if(bind.SelectedIndex<0)throw new InvalidOperationException("请先打开移动热点，刷新后选择地址。");
+        if(bind.SelectedIndex==0){
+            IPAddress local,remote;
+            if(!HotspotLink.Gateway(out local,out remote))throw new InvalidOperationException("请先用电脑连接手机热点。");
+            return local;
+        }
         return IPAddress.Parse(bind.Text.Split(' ')[0]);
     }
     void SourceChanged(){
@@ -65,12 +71,12 @@ internal sealed class RadarWindow:Form {
         if(session!=null)session.Dispose();
         session=null;toggle.Text="启动转发";code.Text="— — — — — — — —";
         bind.Enabled=share==null || !share.Active;source.Enabled=host.Enabled=pin.Enabled=true;
-        readout.Text="转发已停止";detail.Text="无正在共享的数据。";address.Text="手机连接码";
+        readout.Text="转发已停止";detail.Text="无正在共享的数据。";address.Text="手机连接码";forget.Visible=false;
     }
     void Toggle(object sender,EventArgs e) {
         if(session!=null){Stop();return;}
         try {
-            var ip=Address();
+            var ip=bind.SelectedIndex==0?null:Address();
             IPAddress upstream;
             IPAddress.TryParse(host.Text.Trim(),out upstream);
             session=new Bridge(ip,source.SelectedIndex,scene.SelectedIndex,upstream,pin.Text.Trim());
@@ -82,13 +88,23 @@ internal sealed class RadarWindow:Form {
     void Share(object sender,EventArgs e){
         if(share!=null && share.Active){share.Dispose();return;}
         try {
-            share=new ApkShare(Address());
+            IPAddress local,peer=null;
+            if(bind.SelectedIndex==0){
+                if(!HotspotLink.Gateway(out local,out peer))throw new InvalidOperationException("请先用电脑连接手机热点。");
+            }else local=Address();
+            share=new ApkShare(local,peer);
             installHint.Text=share.Url;
             bind.Enabled=false;download.Text="关闭下载";
         }catch(Exception ex){MessageBox.Show(this,ex.Message,"无法分享安装包");}
     }
     void RefreshStatus(){
         if(session!=null){
+            var link=session.Auto;
+            if(link!=null){
+                address.Text="电脑标识  "+link.Fingerprint+(link.Remembered?"   /   手机已配对":"   /   首次配对码");
+                code.Text=link.Remembered?"自动连接":session.Code;
+                forget.Visible=link.Remembered;
+            }
             var snapshot=session.Latest();
             readout.ForeColor=session.Failed?orange:fg;
             readout.Text=session.SourceState+"    /    "+session.PhoneState;
@@ -108,10 +124,10 @@ internal sealed class RadarWindow:Form {
             try{Process.Start(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"RadarDemo.html"));}
             catch(Exception ex){MessageBox.Show(this,ex.Message);}
         });
-        Btn("移动热点设置",489,20,126,34,delegate{
-            try{Process.Start("ms-settings:network-mobilehotspot");}catch{MessageBox.Show(this,"请在 Windows 设置中打开移动热点。");}
+        Btn("Wi-Fi 设置",489,20,126,34,delegate{
+            try{Process.Start("ms-settings:network-wifi");}catch{MessageBox.Show(this,"请在 Windows 设置中连接手机热点。");}
         });
-        TextLine("01     选择电脑热点网卡，手机连入同一热点",26,71,580,28,muted,10);
+        TextLine("01     手机开热点，电脑连入。也可以指定网卡手动连接",26,71,580,28,muted,10);
         bind=Combo(27,106,483);
         Btn("刷新",522,103,93,32,delegate{Interfaces();});
         TextLine("02     数据来源",26,148,250,25,muted,10);
@@ -126,15 +142,29 @@ internal sealed class RadarWindow:Form {
         scene.SelectedIndexChanged+=delegate{if(session!=null)session.Scene=scene.SelectedIndex;};
         address=TextLine("手机连接码",26,237,380,27,muted,10);
         code=TextLine("— — — — — — — —",23,263,370,55,cyan,23);
+        forget=Btn("重置配对",260,271,108,34,delegate{
+            if(MessageBox.Show(this,"解除当前手机的自动配对？需要重新输入一次配对码。","重置手机",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
+            Stop();
+            try{HotspotLink.Forget();Toggle(this,EventArgs.Empty);}
+            catch(Exception err){MessageBox.Show(this,err.Message);}
+        });
+        forget.Visible=false;
         toggle=Btn("启动转发",407,252,207,51,Toggle);
         toggle.Font=new Font("Microsoft YaHei UI",13,FontStyle.Bold);
         readout=TextLine("尚未启动",26,333,589,35,fg,12);
         detail=TextLine("",26,368,590,29,muted,10);
         TextLine("03     安装到手机（可选）",26,422,500,26,muted,10);
         download=Btn("手机取 APK",26,461,139,38,Share);
-        installHint=TextLine("点击后，用手机浏览器打开临时网址。",179,461,445,36,orange,11);
-        TextLine("限可信热点使用。安装包网址有效 5 分钟，成功发送一次后关闭。",26,518,590,30,muted,10);
+        installHint=TextLine("点击后，用手机浏览器打开临时网址。",179,461,449,36,orange,10);
+        TextLine("限可信热点使用。安装包网址有效 30 分钟，可提前关闭下载。",26,518,590,30,muted,10);
         SourceChanged();Interfaces();timer.Interval=300;timer.Tick+=delegate{RefreshStatus();};timer.Start();
+        Shown+=delegate{
+            if(bind.SelectedIndex==0 && source.SelectedIndex==0)Toggle(this,EventArgs.Empty);
+            if(Environment.GetCommandLineArgs().Contains("--share-apk")){
+                Share(this,EventArgs.Empty);
+                if(share!=null && share.Active)Console.WriteLine(share.Url);
+            }
+        };
         FormClosing+=delegate{timer.Stop();Stop();if(share!=null)share.Dispose();};
     }
     [STAThread] public static void Main() {

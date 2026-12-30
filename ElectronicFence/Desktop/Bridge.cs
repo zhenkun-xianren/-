@@ -15,6 +15,7 @@ internal sealed class Bridge : IDisposable {
     public volatile bool Paired;
     public volatile bool Failed;
     private readonly TcpListener listener;
+    internal readonly HotspotLink Auto;
     private volatile TcpClient phone,board;
     private readonly object gate=new object();
     private byte[] last=new byte[9];
@@ -24,14 +25,19 @@ internal sealed class Bridge : IDisposable {
     private readonly string boardCode;
     public Bridge(IPAddress bind,int source,int scene,IPAddress host,string pin) {
         mode=source;Scene=scene;upstream=host;boardCode=pin;
-        if(!Wire.Private(bind)) throw new ArgumentException("请选择电脑热点地址");
+        if(bind!=null && !Wire.Private(bind)) throw new ArgumentException("请选择电脑热点地址");
         if(mode==1 && (host==null || !Wire.Private(host) || host.Equals(bind) ||
             !System.Text.RegularExpressions.Regex.IsMatch(pin,"^[0-9]{8}$")))
             throw new ArgumentException("请检查安卓板局域网地址及 8 位连接码");
-        listener=new TcpListener(bind,Wire.Port);
-        listener.Start(2);
+        if(bind==null){
+            Auto=new HotspotLink();
+            Start(delegate{Auto.Run(this);});
+        }else{
+            listener=new TcpListener(bind,Wire.Port);
+            listener.Start(2);
+            Start(Serve);
+        }
         Start(Pump);
-        Start(Serve);
     }
     internal static void Start(ThreadStart work) {new Thread(work){IsBackground=true}.Start();}
     public void Publish(byte[] b) { lock(gate){last=b;lastAt=Clock.ElapsedMilliseconds;} }
@@ -95,13 +101,13 @@ internal sealed class Bridge : IDisposable {
         }
     }
     public void Dispose(){
-        Active=false;listener.Stop();
+        Active=false;if(listener!=null)listener.Stop();if(Auto!=null)Auto.Dispose();
         var a=phone;var b=board;
         if(a!=null) a.Close();if(b!=null)b.Close();
     }
 }
 
-// Fixed file only, one successful download or five minutes. Does not list or serve any directory.
+// Fixed file only, temporary download, at most thirty minutes. Does not list or serve any directory.
 internal sealed class ApkShare : IDisposable {
     readonly TcpListener listener;
     readonly byte[] bytes;
@@ -109,20 +115,21 @@ internal sealed class ApkShare : IDisposable {
     readonly Stopwatch clock=Stopwatch.StartNew();
     public string Url,State;
     public bool Active {get{return active;}}
-    public ApkShare(IPAddress bind){
+    public ApkShare(IPAddress bind, IPAddress allowedPhone=null){
         if(!Wire.Private(bind)) throw new ArgumentException("请选择电脑热点地址");
         bytes=File.ReadAllBytes(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"RadarView.apk"));
-        string path="/"+Wire.NewCode();
+        string path="/"+Wire.NewCode()+".apk";
         listener=new TcpListener(bind,38772);
         listener.Start(2);
         Url="http://"+bind+":38772"+path; State=Url;
         Bridge.Start(delegate(){
             try{
-                while(active && clock.Elapsed.TotalSeconds < 300) {
+                while(active && clock.Elapsed.TotalSeconds < 1800) {
                     if(!listener.Pending()){Thread.Sleep(100);continue;}
                     try{
                         using(TcpClient c=listener.AcceptTcpClient()){
-                            if(!Wire.Private(((IPEndPoint)c.Client.RemoteEndPoint).Address))continue;
+                            var peer=((IPEndPoint)c.Client.RemoteEndPoint).Address;
+                            if(!Wire.Private(peer) || (allowedPhone!=null && !peer.Equals(allowedPhone) && !peer.Equals(bind)))continue;
                             c.ReceiveTimeout=1800;c.SendTimeout=4500;
                             var stream=c.GetStream();
                             StringBuilder req=new StringBuilder();
@@ -142,16 +149,17 @@ internal sealed class ApkShare : IDisposable {
                                     line=0;
                                 }else if(next!='\r')line++;
                             }
-                            if(!complete || !req.ToString().StartsWith("GET "+path+" HTTP/",StringComparison.Ordinal)){
+                            bool head=req.ToString().StartsWith("HEAD "+path+" HTTP/",StringComparison.Ordinal);
+                            if(!complete || (!head && !req.ToString().StartsWith("GET "+path+" HTTP/",StringComparison.Ordinal))){
                                 Wire.Send(stream,Encoding.ASCII.GetBytes("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
                                 continue;
                             }
                             Wire.Send(stream,Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/vnd.android.package-archive\r\nContent-Disposition: attachment; filename=RadarView.apk\r\nCache-Control: no-store\r\nContent-Length: "+bytes.Length+"\r\nConnection: close\r\n\r\n"));
-                            Wire.Send(stream,bytes);
+                            if(!head)Wire.Send(stream,bytes);
                             c.Client.Shutdown(SocketShutdown.Send);
-                            State="安装包已发送，临时地址已关闭";return;
+                            if(!head)State="安装包已发送";
                         }
-                    }catch(IOException){}
+                    }catch(IOException){}catch(SocketException){}
                 }
                 State="临时下载已关闭";
             }catch(Exception){State="临时下载已关闭";}
