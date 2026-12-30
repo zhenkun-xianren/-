@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="10dp"
+    android:background="#101418">
+
+    <TextView
+        android:id="@+id/tv_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="初始化..."
+        android:textColor="#8BC34A"
+        android:textSize="13sp"
+        android:padding="4dp" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <TextView
+            android:id="@+id/tv_targets"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:textColor="#E0E0E0"
+            android:textSize="13sp"
+            android:text="等待雷达数据..." />
+    </ScrollView>
+
+    <!-- 碰撞检测区域配置面板（0x403，发送到基础ID） -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="#151B22"
+        android:padding="8dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="碰撞检测区域配置（需满足 P1纵&lt;P2纵 且 P1横&gt;P2横）"
+            android:textColor="#80CBC4"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="4dp">
+
+            <EditText android:id="@+id/et_region_id" style="@style/RegionInput"
+                android:hint="区域ID" android:text="0" />
+            <EditText android:id="@+id/et_max_out" style="@style/RegionInput"
+                android:hint="最大目标数" android:text="5" />
+            <EditText android:id="@+id/et_p1_long" style="@style/RegionInput"
+                android:hint="P1纵向m" android:text="1.0" />
+            <EditText android:id="@+id/et_p1_lat" style="@style/RegionInput"
+                android:hint="P1横向m" android:text="2.0" />
+            <EditText android:id="@+id/et_p2_long" style="@style/RegionInput"
+                android:hint="P2纵向m" android:text="6.0" />
+            <EditText android:id="@+id/et_p2_lat" style="@style/RegionInput"
+                android:hint="P2横向m" android:text="-2.0" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="6dp">
+
+            <Button android:id="@+id/btn_region_apply" style="@style/RegionBtn"
+                android:text="激活区域" android:backgroundTint="#00695C" />
+            <Button android:id="@+id/btn_region_cancel" style="@style/RegionBtn"
+                android:text="取消区域" android:backgroundTint="#5D4037" />
+            <Button android:id="@+id/btn_show_outside" style="@style/RegionBtn"
+                android:text="区域外也显示" android:backgroundTint="#37474F" />
+            <Button android:id="@+id/btn_only_inside" style="@style/RegionBtn"
+                android:text="仅区域内" android:backgroundTint="#37474F" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxHeight="90dp">
+
+        <TextView
+            android:id="@+id/tv_raw"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:maxLines="5"
+            android:fontFamily="monospace"
+            android:textColor="#80CBC4"
+            android:textSize="10sp" />
+    </ScrollView>
+</LinearLayout>

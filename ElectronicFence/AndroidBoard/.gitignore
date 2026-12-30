@@ -1,0 +1,10 @@
+# Model weights and native runtime are restored from the local archive.
+*.onnx
+*.rknn
+*.so
+*.aar
+*.bin
+*.prof
+*.hprof
+local/
+*.local.json

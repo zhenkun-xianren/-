@@ -1,0 +1,22 @@
+{
+  "admin_pw": "",
+  "cam_front": "",
+  "cam_rear": "",
+  "can_iface": "",
+  "can_bitrate": null,
+  "ppi_enable": false,
+  "ppi_dev": "",
+  "ppi_addr": null,
+  "ppi_master_addr": null,
+  "modbus_enable": false,
+  "modbus_dev": "",
+  "modbus_addr": null,
+  "board_enable": false,
+  "board_dev": "",
+  "board_addr": null,
+  "modbus_baud": null,
+  "board_poll_ms": null,
+  "relay_brake": 0,
+  "relay_alarm": 0,
+  "relay_warn": 0
+}

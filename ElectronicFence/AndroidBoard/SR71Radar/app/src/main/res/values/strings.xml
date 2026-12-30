@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">矿用机车避障视频系统</string>
+
+    <style name="RegionInput">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_margin">2dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:inputType">numberSigned|numberDecimal</item>
+        <item name="android:padding">6dp</item>
+    </style>
+
+    <style name="RegionBtn">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_margin">3dp</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+</resources>
