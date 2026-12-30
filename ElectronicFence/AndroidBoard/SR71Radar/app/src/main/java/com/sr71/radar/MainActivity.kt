@@ -18,6 +18,7 @@ import com.sr71.radar.ui.AlarmBannerView
 import com.sr71.radar.ui.HudStyle
 import com.sr71.radar.ui.ProxBarView
 import com.sr71.radar.ui.RadarHudView
+import com.sr71.radar.ui.StopPreviewPanel
 import com.sr71.radar.ui.VideoPane
 
 import android.content.Context
@@ -699,12 +700,14 @@ class MainActivity : AppCompatActivity() {
         videoFront = VideoPane(this)
         videoFront.bind("前视频", AppConfig.camFront)
         videoFront.onToggleFull = { toggleVideoFull(it) }
-        rightCol.addView(videoFront, LinearLayout.LayoutParams(452, 254))
+        rightCol.addView(videoFront, StopPreviewPanel.videoLayout())
         rightCol.addView(View(this), LinearLayout.LayoutParams(1, 8))
         videoRear = VideoPane(this)
         videoRear.bind("后视频", AppConfig.camRear)
         videoRear.onToggleFull = { toggleVideoFull(it) }
-        rightCol.addView(videoRear, LinearLayout.LayoutParams(452, 254))
+        rightCol.addView(videoRear, StopPreviewPanel.videoLayout())
+        rightCol.addView(StopPreviewPanel(this), LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, StopPreviewPanel.HEIGHT))
         // AI 轨道/走廊绘制完成回调
         videoFront.onCorridorDrawn = { p, pts -> onCorridorDrawn(p, pts) }
         videoRear.onCorridorDrawn = { p, pts -> onCorridorDrawn(p, pts) }
@@ -950,7 +953,7 @@ class MainActivity : AppCompatActivity() {
         (p.parent as? ViewGroup)?.removeView(p)
         p.toggleFullscreen()
         fullLayer.visibility = View.GONE
-        val lp = LinearLayout.LayoutParams(452, 254)
+        val lp = StopPreviewPanel.videoLayout()
         // 前窗放回索引 0，后窗放回索引 2（中间是 8px 间隔条）
         rightCol.addView(p, if (p == videoFront) 0 else 2, lp)
     }
