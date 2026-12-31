@@ -1,0 +1,208 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+namespace RadarUsb
+{
+    // Only directly attached networks are eligible. No subnet probes.
+    internal sealed class WifiNetwork
+    {
+        public readonly string Host;
+        public readonly bool Hotspot;
+        readonly uint address, mask;
+
+        public WifiNetwork(IPAddress host, IPAddress subnet, bool hotspot)
+        {
+            Host=host.ToString(); address=Number(host); mask=Number(subnet); Hotspot=hotspot;
+        }
+        static uint Number(IPAddress ip)
+        {
+            byte[] b=ip.GetAddressBytes();
+            return ((uint)b[0]<<24)|((uint)b[1]<<16)|((uint)b[2]<<8)|b[3];
+        }
+        public bool Includes(IPAddress ip)
+        {
+            uint n=Number(ip);
+            return mask!=0 && n!=address && (n & mask)==(address & mask) &&
+                (n & ~mask)!=0 && (n & ~mask)!=~mask;
+        }
+
+        public static WifiNetwork[] Active()
+        {
+            var result=new List<WifiNetwork>();
+            foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (nic.OperationalStatus!=OperationalStatus.Up) continue;
+                bool ap=Regex.IsMatch(nic.Description,@"Wi-?Fi Direct|Hosted Network|虚拟 WiFi|承载网络",RegexOptions.IgnoreCase);
+                var type=nic.NetworkInterfaceType;
+                if (!ap && type!=NetworkInterfaceType.Wireless80211 && type!=NetworkInterfaceType.Ethernet &&
+                    type!=NetworkInterfaceType.GigabitEthernet && type!=NetworkInterfaceType.FastEthernetT) continue;
+                try
+                {
+                    foreach (var ip in nic.GetIPProperties().UnicastAddresses)
+                    {
+                        if(ip.Address.AddressFamily!=AddressFamily.InterNetwork || ip.IPv4Mask==null) continue;
+                        result.Add(new WifiNetwork(ip.Address,ip.IPv4Mask,ap));
+                    }
+                }
+                catch(NetworkInformationException) { }
+            }
+            return result.ToArray();
+        }
+    }
+
+    internal sealed class Endpoint
+    {
+        public readonly string Ip, Address, Alias;
+        public readonly bool Pairing;
+        Endpoint(string ip, int port, string alias, bool pairing)
+        { Ip=ip; Address=ip+":"+port.ToString(System.Globalization.CultureInfo.InvariantCulture); Alias=alias; Pairing=pairing; }
+
+        public static Endpoint Parse(string value, bool pairing, string alias="")
+        {
+            var match=Regex.Match((value??"").Trim().Replace('：',':'),@"\A([0-9]{1,3}(?:\.[0-9]{1,3}){3}):([0-9]{1,5})\z");
+            if(!match.Success) return null;
+            IPAddress ip;
+            int port;
+            if(!IPAddress.TryParse(match.Groups[1].Value,out ip) || ip.ToString()!=match.Groups[1].Value ||
+               !int.TryParse(match.Groups[2].Value,out port) || port<1 || port>65535) return null;
+            byte[] octets=ip.GetAddressBytes();
+            if(!(octets[0]==10 || (octets[0]==172 && octets[1]>=16 && octets[1]<=31) ||
+                (octets[0]==192 && octets[1]==168))) return null;
+            return new Endpoint(ip.ToString(),port,alias,pairing);
+        }
+        public bool Local(WifiNetwork[] nets)
+        {
+            IPAddress ip=IPAddress.Parse(Ip);
+            return !nets.Any(n=>n.Host==Ip) && nets.Any(n=>n.Includes(ip));
+        }
+        public bool Matches(string serial)
+        {
+            return serial==Address || (Alias.Length!=0 &&
+                String.Equals(serial.TrimEnd('.'),Alias,StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    internal sealed class Discovery
+    {
+        public readonly WifiNetwork[] Networks;
+        public readonly List<Endpoint> Services=new List<Endpoint>();
+        public Discovery(WifiNetwork[] networks, string output)
+        {
+            Networks=networks;
+            foreach (var line in output.Split('\n'))
+            {
+                var m=Regex.Match(line.Trim(),@"^(\S+)\s+(_adb-tls-(connect|pairing)\._tcp)\.?(?:local\.?)?\s+(\S+)$");
+                if(!m.Success) continue;
+                Endpoint e=Endpoint.Parse(m.Groups[4].Value,m.Groups[3].Value=="pairing",
+                    m.Groups[1].Value+"."+m.Groups[2].Value);
+                if(e!=null && e.Local(networks) && !Services.Any(x=>x.Address==e.Address && x.Pairing==e.Pairing))
+                    Services.Add(e);
+            }
+        }
+        public Endpoint Unique(bool pairing, string ip=null)
+        {
+            var found=Services.Where(s=>s.Pairing==pairing && (ip==null || s.Ip==ip)).ToList();
+            return found.Count==1 ? found[0] : null;
+        }
+        // An open pairing dialog takes priority. Never guess between multiple candidates.
+        public Endpoint Suggested(string pairedIp)
+        {
+            if(!String.IsNullOrEmpty(pairedIp)) return Unique(false,pairedIp);
+            return Unique(Services.Any(s=>s.Pairing));
+        }
+    }
+
+    internal sealed class Wireless
+    {
+        readonly ICommands tools;
+        readonly Func<WifiNetwork[]> networks;
+        public Wireless(ICommands commands, Func<WifiNetwork[]> readNetworks)
+        { tools=commands; networks=readNetworks; }
+
+        public Discovery Discover()
+        {
+            WifiNetwork[] nets=networks();
+            if(nets.Length==0) return new Discovery(nets,"");
+            var reply=tools.Adb("mdns services",6);
+            return new Discovery(nets,reply.Code==0?reply.Out:"");
+        }
+
+        public bool IsLocal(Endpoint endpoint) { return endpoint.Local(networks()); }
+
+        // Pair and connect use distinct system-assigned ports. Never assume one is the other.
+        public Endpoint Open(string input, bool pairing, string code, out string message, out bool paired,
+            Endpoint suggested=null, string pairedIp=null)
+        {
+            paired=false;
+            var ep=Endpoint.Parse(input,pairing);
+            if(ep==null)
+            {
+                message="请输入安卓板显示的 IPv4 地址和端口，用冒号分隔。";
+                return null;
+            }
+            if(!IsLocal(ep))
+            {
+                message=suggested!=null?"网络已变化，请让电脑和屏幕重新连到同一网络。":"地址不在当前连接方式的网段。请填写安卓屏幕的地址。";
+                return null;
+            }
+            var announced=Discover();
+            if(suggested!=null)
+            {
+                var current=announced.Suggested(pairedIp);
+                if(current==null || current.Pairing!=pairing || current.Address!=ep.Address ||
+                    current.Address!=suggested.Address || current.Alias!=suggested.Alias || suggested.Pairing!=pairing)
+                { message="检测到屏幕变化，请只保留目标屏幕的配对窗口，等待重新识别。"; return null; }
+            }
+            if(pairing)
+            {
+                if(!Regex.IsMatch(code??"", @"\A[0-9]{6}\z"))
+                { message="请填写安卓板配对弹窗中的 6 位数字。"; return null; }
+                if(announced.Services.Any(x=>!x.Pairing && x.Address==ep.Address))
+                { message="这是连接端口。请改填板上配对码弹窗中的地址和端口。";return null; }
+                var response=tools.Pair(ep.Address,code);
+                if(response.Code!=0 || !response.Has("Successfully paired"))
+                { message="配对未成功。请在屏幕重新打开配对窗口，再输入新的 6 位数字。"; return null; }
+                paired=true;
+                var ip=ep.Ip;
+                ep=null;
+                var watch=System.Diagnostics.Stopwatch.StartNew();
+                for(int retry=0; retry<7 && ep==null && watch.ElapsedMilliseconds<5500; ++retry)
+                {
+                    if(retry!=0) Thread.Sleep(550);
+                    ep=Discover().Unique(false,ip);
+                }
+                if(ep==null)
+                {
+                    message=suggested!=null?"配对成功，正在等待屏幕。请保持无线调试开启，出现「连接屏幕」后点击即可。":
+                        "配对成功。请返回板上「无线调试」主页，填写该页的 IP 地址和端口，再点「连接屏幕」。";
+                    return null;
+                }
+            }
+            else
+            {
+                if(announced.Services.Any(x=>x.Pairing && x.Address==ep.Address))
+                { message="这是配对端口。请填写「无线调试」主页上的连接地址。"; return null; }
+                ep=announced.Services.FirstOrDefault(x=>!x.Pairing && x.Address==ep.Address)??ep;
+            }
+
+            if(!IsLocal(ep))
+            { message="网络连接已变化。请确认电脑和安卓屏幕仍在同一网络后重试。"; return null; }
+            var connected=tools.Adb("connect "+ep.Address,15);
+            // Some adb versions print failures with a successful exit code. The caller also checks devices -l.
+            if(connected.Code!=0 || !Regex.IsMatch(connected.All,@"(?im)^(?:already )?connected to "+Regex.Escape(ep.Address)+@"\s*$"))
+            {
+                message=suggested!=null ? (paired?"已配对，暂时连不上。请保持无线调试开启，稍后点「连接屏幕」。":"暂时连不上。首次连接请在屏幕点「使用配对码配对设备」。"):
+                    (paired?"配对已完成。":"")+"连接失败。请检查主页端口和授权。若热点隔离设备，改用电脑热点或 USB。";
+                return null;
+            }
+            message="";
+            return ep;
+        }
+    }
+}

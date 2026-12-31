@@ -18,7 +18,8 @@ static class ReleaseSmoke
         var clock=Stopwatch.StartNew();
         var tick=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(150)};
         var panel=exe.GetType("RadarUsb.Panel");
-        bool passed=false;
+        bool passed=false, wifi=false, shared=false;
+        TimeSpan switched=TimeSpan.Zero;
         EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((sender,e)=>{
             var win=sender as Window;
             if(win==null)return;
@@ -28,6 +29,27 @@ static class ReleaseSmoke
             if(clock.Elapsed.TotalSeconds>40){Console.Error.WriteLine("Launch timeout");Environment.Exit(4);}
             Window window=Application.Current==null?null:Application.Current.MainWindow;
             if(window==null || clock.ElapsedMilliseconds<3000)return;
+            if(wifi)
+            {
+                if((clock.Elapsed-switched).TotalSeconds<3)return;
+                tick.Stop();
+                bool wireless=((Button)window.FindName("Settings")).IsVisible &&
+                    !((TextBox)window.FindName("Address")).IsVisible &&
+                    ((Button)window.FindName("Advanced")).IsEnabled &&
+                    ((Button)window.FindName("Advanced")).IsVisible &&
+                    !((Button)window.FindName("PairToggle")).IsVisible &&
+                    !((Button)window.FindName("Install")).IsEnabled;
+                Console.WriteLine((shared?"Shared LAN UI: ":"Hotspot settings and pairing UI: ")+wireless);
+                passed=passed&&wireless;
+                if(!shared)
+                {
+                    shared=true;switched=clock.Elapsed;
+                    ((Button)window.FindName("LanMode")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    tick.Start();return;
+                }
+                window.Close();
+                return;
+            }
             var status=((TextBlock)window.FindName("Connection")).Text;
             var body=(FrameworkElement)window.Content;
             if(status.Contains("正在检测"))return;
@@ -47,6 +69,12 @@ static class ReleaseSmoke
                 using(var file=File.Create(@"work\release.png"))png.Save(file);
             }
             passed=loaded && idle && status!="连接检测未完成" && panel!=null;
+            if(passed)
+            {
+                wifi=true;switched=clock.Elapsed;
+                ((Button)window.FindName("WifiMode")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                tick.Start();return;
+            }
             window.Close();
         };
         tick.Start();

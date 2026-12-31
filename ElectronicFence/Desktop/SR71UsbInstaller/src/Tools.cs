@@ -21,11 +21,12 @@ namespace RadarUsb
     internal interface ICommands
     {
         Reply Adb(string args, int seconds);
+        Reply Pair(string address, string code);
         Reply Install(string target, string path);
         Reply Manifest(string workingDir);
     }
 
-    // No shell. All command arguments are constant strings or numeric ADB transport IDs.
+    // No shell. Endpoints are parsed IPv4/port pairs. Pairing codes go to stdin only.
     internal sealed class Tools : ICommands
     {
         readonly string folder;
@@ -87,6 +88,8 @@ namespace RadarUsb
         }
 
         public Reply Adb(string args, int seconds) { return Run("adb.exe", args, folder, seconds); }
+        public Reply Pair(string address, string code)
+        { return Run("adb.exe", "pair " + address, folder, 35, code); }
         public Reply Install(string target, string path)
         { return Run("adb.exe", target + "install -r package.apk", path, 240); }
         public Reply Manifest(string workingDir)
@@ -98,13 +101,14 @@ namespace RadarUsb
             lock (text) { if (text.Length < 1024 * 1024) text.AppendLine(line); }
         }
 
-        Reply Run(string file, string args, string cwd, int seconds)
+        Reply Run(string file, string args, string cwd, int seconds, string input = null)
         {
             var info = new ProcessStartInfo(Path.Combine(folder, file), args);
             info.WorkingDirectory = cwd;
             info.UseShellExecute = false;
             info.CreateNoWindow = true;
             info.RedirectStandardError = info.RedirectStandardOutput = true;
+            info.RedirectStandardInput = input != null;
             info.StandardOutputEncoding = info.StandardErrorEncoding = Encoding.UTF8;
             foreach (string key in new[] { "ANDROID_SERIAL", "ADB_SERVER_SOCKET", "ANDROID_ADB_SERVER_PORT", "ANDROID_ADB_SERVER_ADDRESS" })
                 info.EnvironmentVariables.Remove(key);
@@ -117,6 +121,18 @@ namespace RadarUsb
                 proc.Start();
                 proc.BeginOutputReadLine();
                 proc.BeginErrorReadLine();
+                if (input != null)
+                {
+                    // ADB expects ASCII digits and one line ending, independent of the Windows code page.
+                    byte[] bytes = Encoding.ASCII.GetBytes(input + "\n");
+                    try
+                    {
+                        proc.StandardInput.BaseStream.Write(bytes, 0, bytes.Length);
+                        proc.StandardInput.Close();
+                    }
+                    catch (IOException) { }
+                    finally { Array.Clear(bytes, 0, bytes.Length); }
+                }
                 if (!proc.WaitForExit(seconds * 1000))
                 {
                     try { proc.Kill(); } catch (InvalidOperationException) {}

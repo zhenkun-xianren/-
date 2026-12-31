@@ -12,7 +12,7 @@ using Microsoft.Win32;
 
 namespace RadarUsb
 {
-    internal sealed class Panel
+    internal sealed partial class Panel
     {
         public readonly Window View;
         readonly DispatcherTimer timer = new DispatcherTimer();
@@ -31,7 +31,7 @@ namespace RadarUsb
         TextBlock Label(string name) { return Get<TextBlock>(name); }
         static Brush Ink(string hex) { return (Brush)new BrushConverter().ConvertFromString(hex); }
 
-        public Panel(Func<ICommands> create)
+        public Panel(Func<ICommands> create, Func<WifiNetwork[]> networkReader=null)
         {
             factory = create;
             var asm = Assembly.GetExecutingAssembly();
@@ -44,8 +44,10 @@ namespace RadarUsb
             choose = Get<Button>("Choose"); install = Get<Button>("Install");
             start = Get<Button>("Start"); retry = Get<Button>("Retry");
             progress = Get<ProgressBar>("Progress");
+            readNetworks=networkReader??WifiNetwork.Active;
+            SetupNetworkControls();
             Get<Button>("Help").Click += (s,e) => {
-                var help = Get<Border>("Guide");
+                var help = Get<Border>(wirelessMode?"WifiGuide":"Guide");
                 help.Visibility = help.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
                 Get<Button>("Help").Content = help.Visibility == Visibility.Visible ? "收起帮助" : "连接帮助";
                 Get<ScrollViewer>("Scroll").ScrollToHome();
@@ -60,13 +62,18 @@ namespace RadarUsb
             };
             install.Click += (s,e) => InstallSelected();
             start.Click += (s,e) => RunInstalled();
-            retry.Click += (s,e) => { if (bridge == null) Initialize(); else Poll(true); };
+            retry.Click += (s,e) => {
+                if (bridge == null) Initialize();
+                else if(wirelessMode && board.Ready) SetMode(true,shared);
+                else Poll(true);
+            };
             timer.Interval = TimeSpan.FromSeconds(2.5);
             timer.Tick += (s,e) => Poll(false);
             View.Loaded += (s,e) => Initialize();
             View.Closing += (s,e) => {
                 if (busy) { e.Cancel = true; Label("Note").Text = "请等待当前操作结束后关闭"; return; }
                 closed = true;
+                Get<PasswordBox>("Pin").Clear();
                 timer.Stop();
                 if (selected != null) selected.Dispose();
             };
@@ -83,7 +90,8 @@ namespace RadarUsb
             start.Visibility = canStart ? Visibility.Visible : Visibility.Collapsed;
             start.IsEnabled = !busy && canStart;
             retry.IsEnabled = !busy;
-            Label("Note").Text = canStart ? "确认现场条件后再启动" : "安装期间请保持 USB 连接";
+            Label("Note").Text = canStart ? "确认现场条件后再启动" : wirelessMode ? "安装期间请保持网络连接" : "安装期间请保持 USB 连接";
+            NetworkButtons();
         }
 
         void Message(string title, string detail, bool error, int percentage)
@@ -98,7 +106,7 @@ namespace RadarUsb
         void ReadyMessage()
         {
             if (showResult || busy) return;
-            if (!board.Ready) Message("等待连接", "如未能识别设备，请点击右上角的「连接帮助」。", false, 0);
+            if (!board.Ready) Message("等待连接", wirelessMode ? "请先连接安卓板。首次使用可点击右上角「连接帮助」。" : "如未能识别设备，请点击右上角的「连接帮助」。", false, 0);
             else if (selected == null) Message("请选择安装包", "只接受 SR71Radar 电子围栏程序。选择文件后，请核对文件名和版本。", false, 0);
             else Message("准备就绪", "请确认目标设备和安装包。点击「一键下载」后才会开始安装。", false, 0);
         }
@@ -143,7 +151,7 @@ namespace RadarUsb
                 else if (!selectedFor.Same(next))
                 {
                     ClearFile();
-                    Error("USB 连接已更换", "为防止误装，请确认目标安卓板，再重新选择 APK。");
+                    Error("设备连接已更换", "为防止误装，请确认目标安卓板，再重新选择 APK。");
                 }
             }
             if (verified != null && (!verified.Same(next) ||
@@ -156,6 +164,7 @@ namespace RadarUsb
             board = next;
             Label("Connection").Text = next.Title;
             Label("Hint").Text = next.Hint;
+            if(wirelessMode && !next.Ready) ConnectionPrompt(next.State);
             Get<System.Windows.Shapes.Ellipse>("Dot").Fill = Ink(next.Ready ? "#008568" :
                 next.State == Link.Fault ? "#C85D36" : "#C88116");
             Label("Installed").Text = next.Current == null ? (next.Ready ? "未安装或未读到" : "—") : next.Current.Display;
@@ -186,16 +195,25 @@ namespace RadarUsb
             if (busy || closed || polling || bridge == null) return;
             polling = true;
             int stamp = epoch;
+            var active = bridge;
             try
             {
+                if (wirelessMode && !bound)
+                {
+                    if(manual) return;
+                    var wireless=network;
+                    var results=await Task.Run(()=>{lock(wire)return wireless.Discover();});
+                    if(!closed && stamp==epoch) ShowDiscovered(results);
+                    return;
+                }
                 Board previous = board;
                 var next = await Task.Run(() => {
                     lock (wire)
                     {
-                        var probe = bridge.Detect(false);
+                        var probe = active.Detect(false);
                         if (!probe.Ready) return probe;
-                        if (full || !probe.Same(previous) || (++ticks % 6 == 0)) return bridge.Detect(true);
-                        return new Board(Link.Ready, probe.Serial, probe.Route, probe.Model, previous.Current);
+                        if (full || !probe.Same(previous) || (++ticks % 6 == 0)) return active.Detect(true);
+                        return new Board(Link.Ready, probe.Serial, probe.Route, probe.Model, previous.Current,probe.Address);
                     }
                 });
                 if (!closed && stamp == epoch) Display(next);
@@ -205,7 +223,7 @@ namespace RadarUsb
                 if (!closed && stamp == epoch)
                 {
                     Display(new Board(Link.Fault));
-                    Label("Hint").Text = "请检查 USB 驱动和安卓工具。" + ex.Message;
+                    Label("Hint").Text = wirelessMode ? "请检查网络连接和无线调试，或改用 USB。" : "请检查 USB 驱动和安卓工具。" + ex.Message;
                 }
             }
             finally { polling = false; }

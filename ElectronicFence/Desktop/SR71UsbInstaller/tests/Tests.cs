@@ -12,14 +12,15 @@ using System.Windows.Threading;
 
 namespace RadarUsb
 {
-    sealed class Fake : ICommands
+    class Fake : ICommands
     {
+        public virtual Reply Pair(string address,string code){throw new Exception("Unexpected pairing in USB mode");}
         public string Id = "42", Serial = "demo", Mode = "device";
         public string ManifestId = Release.Id;
         public int Installs, Starts;
         public bool SwitchDuringInstall, OldReadback, BadLaunch, Installed;
         public Reply InstallReply = new Reply(0,"Performing Streamed Install\r\nSuccess");
-        public Reply Adb(string args, int seconds)
+        public virtual Reply Adb(string args, int seconds)
         {
             if (args == "-d get-serialno")
                 return Mode == "device" ? new Reply(0,Serial) : new Reply(1,"","error: " + Mode);
@@ -56,7 +57,7 @@ namespace RadarUsb
         { return new Reply(0,"package: name='" + ManifestId + "' versionCode='11' versionName='1.5.1'"); }
     }
 
-    static class Tests
+    static partial class Tests
     {
         static int count;
         static void Check(bool ok, string test)
@@ -212,6 +213,7 @@ namespace RadarUsb
                 string sample=Path.GetFullPath(@"work\模拟 安装包.apk.1.1");
                 File.WriteAllText(sample,"unit test fixture");
                 Unit(sample);
+                WirelessUnit(sample);
                 var tools=new Tools(Path.GetFullPath(@"work\test-工具"));
                 Check(Reject(()=>new Selection(sample,tools)),"real aapt2 rejects invalid APK");
                 foreach(string file in args.Where(a=>a!="--check-usb"))
@@ -223,8 +225,11 @@ namespace RadarUsb
                 {
                     var detected=new Bridge(tools).Detect(false);
                     Check(detected.State!=Link.Fault,"real ADB read only: "+detected.State);
+                    var discovery=tools.Adb("mdns services",8);
+                    Check(discovery.Code==0 && discovery.Has("mdns services"),"real ADB mDNS listing available");
                 }
                 Ui(sample);
+                WirelessUi(sample);
                 Console.WriteLine("Passed: " + count);
                 return 0;
             }
