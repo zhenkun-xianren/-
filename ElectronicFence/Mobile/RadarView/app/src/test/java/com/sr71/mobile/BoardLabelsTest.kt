@@ -1,0 +1,55 @@
+package com.sr71.mobile
+
+import java.io.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class BoardLabelsTest {
+    private val reader = FrameReader()
+    private fun read(now: Long, hold: Int = 2, tag: Int = 3, mode: Int = 2): FrameReader.Frame {
+        val b = ByteArrayOutputStream()
+        DataOutputStream(b).use { out ->
+            out.writeByte(mode)
+            if (mode == 2) out.writeByte(hold)
+            for (i in 0..7) {
+                if (i != 3) { out.writeByte(0); continue }
+                out.writeByte(1)
+                out.writeShort(42)
+                out.writeByte(1)
+                out.write(ByteArray(8))
+                if (mode == 2) out.writeByte(tag)
+            }
+        }
+        return reader.read(DataInputStream(b.toByteArray().inputStream()), now)
+    }
+
+    @Test fun lateJoinUsesBoardResultAndDurationCanChangeOnSameCycle() {
+        val out = ByteArrayOutputStream()
+        reader.requestLabels(out)
+        assertArrayEquals(byteArrayOf(0x76), out.toByteArray())
+        val f = read(100)
+        assertEquals(listOf(3), f.online)
+        assertEquals(1, f.points.single().kind)
+        assertTrue(f.points.single().held)
+        assertTrue(f.asJson().contains("\"boardHold\":2"))
+        assertTrue(f.asJson().contains(",1,true]"))
+        assertEquals(0, read(300, 0, 0).points.single().kind)
+        assertTrue(read(1300).points.isEmpty())
+    }
+
+    @Test fun noCachedTagLeaksAcrossModes() {
+        assertTrue(read(50).points.single().held)
+        for (mode in listOf(0,1)) {
+            val frame = read(100, mode = mode)
+            assertEquals(mode == 1, frame.demo)
+            assertNull(frame.boardHold)
+            assertFalse(frame.points.single().held)
+            assertFalse(frame.asJson().contains("boardHold"))
+        }
+        assertEquals(2, read(200, tag = 2).points.single().kind)
+    }
+
+    @Test(expected = IllegalArgumentException::class) fun invalidTag() { read(0, tag = 4) }
+    @Test(expected = IllegalArgumentException::class) fun invalidDuration() { read(0, hold = 4) }
+    @Test(expected = IllegalArgumentException::class) fun invalidHold() { read(0, hold = 0) }
+}

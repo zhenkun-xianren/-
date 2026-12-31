@@ -6,9 +6,11 @@ import java.io.InputStream
 // All values in the WebView payload are numbers or booleans decoded from fixed-size fields.
 fun FrameReader.Frame.asJson(): String {
     val rows = points.joinToString(",") {
-        "[${it.sensor},${it.id},${it.x},${it.y},${it.speed},${it.kind}]"
+        val extra = if (boardHold == null) "" else ",${it.held}"
+        "[${it.sensor},${it.id},${it.x},${it.y},${it.speed},${it.kind}$extra]"
     }
-    return """{"demo":$demo,"ids":$online,"pts":[$rows]}"""
+    val sync = if (boardHold == null) "" else ""","boardHold":$boardHold"""
+    return """{"demo":$demo,"ids":$online,"pts":[$rows]$sync}"""
 }
 
 // Desktop-generated samples exercise the same parser and per-sensor tracker as live data.

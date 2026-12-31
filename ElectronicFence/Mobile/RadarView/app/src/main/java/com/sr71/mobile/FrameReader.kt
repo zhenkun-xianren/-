@@ -7,8 +7,9 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 class FrameReader {
-    data class Point(val sensor: Int, val id: Int, val x: Double, val y: Double, val speed: Double, val kind: Int)
-    data class Frame(val demo: Boolean, val online: List<Int>, val points: List<Point>)
+    data class Point(val sensor: Int, val id: Int, val x: Double, val y: Double, val speed: Double, val kind: Int,
+                     val held: Boolean = false)
+    data class Frame(val demo: Boolean, val online: List<Int>, val points: List<Point>, val boardHold: Int? = null)
     private var lastMode = -1
     private val trackers = Array(8) { Sr71Analysis.TargetTracker() }
     private val seen = LongArray(8)
@@ -25,9 +26,16 @@ class FrameReader {
         return input.readUnsignedByte() == 0x71
     }
 
+    // Sent once after a successful direct login. Legacy servers keep streaming mode 0/1.
+    fun requestLabels(output: OutputStream) {
+        output.write(0x76)
+        output.flush()
+    }
+
     fun read(input: DataInputStream, now: Long): Frame {
         val mode = input.readUnsignedByte()
-        require(mode in 0..1)
+        require(mode in 0..2)
+        val hold = if (mode == 2) input.readUnsignedByte().also { require(it in listOf(0,1,2,3,5)) } else null
         // A relay can change source while the TCP session remains open.
         // Measurement counters overlap, so no cached detections may cross modes.
         if (mode != lastMode) {
@@ -51,31 +59,47 @@ class FrameReader {
                 continue
             }
             val cycle = input.readUnsignedShort()
-            val targets = List(input.readUnsignedByte()) {
-                val bytes = ByteArray(8)
-                input.readFully(bytes)
-                Sr71Protocol.parseObjGeneral(bytes)
-            }
-            if (cycle != seq[s]) {
-                if (now - seen[s] > 1200 || targets.isEmpty()) trackers[s] = Sr71Analysis.TargetTracker()
-                val labels = trackers[s].update(targets, now)
-                last[s] = targets.map { t ->
-                    val (tag, speed) = labels.getValue(t.objId)
-                    val kind = when(tag) {
-                        Sr71Analysis.LABEL_PERSON -> 1
-                        Sr71Analysis.LABEL_CAR -> 2
-                        else -> 0
-                    }
-                    Point(s,t.objId,t.distLat,t.distLong,speed,kind)
+            val count = input.readUnsignedByte()
+            if (hold != null) {
+                // The board already has history before login. Never reclassify a labelled frame here.
+                last[s] = List(count) {
+                    val bytes = ByteArray(8)
+                    input.readFully(bytes)
+                    val t = Sr71Protocol.parseObjGeneral(bytes)
+                    val tag = input.readUnsignedByte()
+                    require(tag in 0..3 && (tag != 3 || hold > 0))
+                    Point(s,t.objId,t.distLat,t.distLong,kotlin.math.hypot(t.vrelLong,t.vrelLat),
+                        if (tag == 3) 1 else tag, tag == 3)
                 }
+                if (cycle != seq[s]) seen[s] = now
                 seq[s] = cycle
-                seen[s] = now
+            } else {
+                val targets = List(count) {
+                    val bytes = ByteArray(8)
+                    input.readFully(bytes)
+                    Sr71Protocol.parseObjGeneral(bytes)
+                }
+                if (cycle != seq[s]) {
+                    if (now - seen[s] > 1200 || targets.isEmpty()) trackers[s] = Sr71Analysis.TargetTracker()
+                    val labels = trackers[s].update(targets, now)
+                    last[s] = targets.map { t ->
+                        val (tag, speed) = labels.getValue(t.objId)
+                        val kind = when(tag) {
+                            Sr71Analysis.LABEL_PERSON -> 1
+                            Sr71Analysis.LABEL_CAR -> 2
+                            else -> 0
+                        }
+                        Point(s,t.objId,t.distLat,t.distLong,speed,kind)
+                    }
+                    seq[s] = cycle
+                    seen[s] = now
+                }
             }
             if (now - seen[s] < 1200) {
                 online += s
                 points += last[s]
             }
         }
-        return Frame(mode == 1, online, points)
+        return Frame(mode == 1, online, points, hold)
     }
 }

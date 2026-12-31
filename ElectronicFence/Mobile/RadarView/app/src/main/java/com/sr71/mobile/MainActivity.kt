@@ -240,6 +240,7 @@ class MainActivity : Activity() {
                             show("lost('连接码错误，请重新连接')")
                             return@thread
                         }
+                        reader.requestLabels(s.getOutputStream())
                         readFrames(input, token)
                     }
                 } catch (_: Exception) {
