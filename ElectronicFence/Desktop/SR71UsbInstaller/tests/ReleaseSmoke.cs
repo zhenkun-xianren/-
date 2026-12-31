@@ -10,6 +10,16 @@ using System.Windows.Threading;
 
 static class ReleaseSmoke
 {
+    static void Capture(FrameworkElement body,string file)
+    {
+        body.UpdateLayout();
+        var img=new RenderTargetBitmap((int)body.ActualWidth,(int)body.ActualHeight,96,96,PixelFormats.Pbgra32);
+        img.Render(body);
+        var png=new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(img));
+        using(var stream=File.Create(Path.Combine("work",file+".png")))png.Save(stream);
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -19,6 +29,7 @@ static class ReleaseSmoke
         var tick=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(150)};
         var panel=exe.GetType("RadarUsb.Panel");
         bool passed=false, wifi=false, shared=false;
+        bool checkLan=Array.IndexOf(args,"--check-lan-session")>=0, binding=false;
         TimeSpan switched=TimeSpan.Zero;
         EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((sender,e)=>{
             var win=sender as Window;
@@ -29,6 +40,20 @@ static class ReleaseSmoke
             if(clock.Elapsed.TotalSeconds>40){Console.Error.WriteLine("Launch timeout");Environment.Exit(4);}
             Window window=Application.Current==null?null:Application.Current.MainWindow;
             if(window==null || clock.ElapsedMilliseconds<3000)return;
+            if(binding)
+            {
+                if(!((Button)window.FindName("Choose")).IsEnabled ||
+                    ((TextBlock)window.FindName("DirectionHint")).Text=="正在读取屏幕方向…")return;
+                tick.Stop();
+                string connected=((TextBlock)window.FindName("Connection")).Text;
+                string version=((TextBlock)window.FindName("Installed")).Text;
+                passed=passed && connected=="无线已连接 · 已授权" && !((Button)window.FindName("Install")).IsEnabled
+                    && !((Button)window.FindName("Start")).IsEnabled && !((Button)window.FindName("RestoreDirection")).IsEnabled;
+                Console.WriteLine("Existing LAN transport: "+connected+" / "+version);
+                if(passed) Capture((FrameworkElement)window.Content,"lan-connected");
+                window.Close();
+                return;
+            }
             if(wifi)
             {
                 if((clock.Elapsed-switched).TotalSeconds<3)return;
@@ -45,6 +70,21 @@ static class ReleaseSmoke
                 {
                     shared=true;switched=clock.Elapsed;
                     ((Button)window.FindName("LanMode")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    tick.Start();return;
+                }
+                if(checkLan && passed)
+                {
+                    // Only reuse an already authorized ADB route. Never initiate pairing or a new network transport.
+                    string found=((TextBlock)window.FindName("Connection")).Text;
+                    var connect=(Button)window.FindName("Connect");
+                    if(found!="已找到授权过的屏幕" || !connect.IsEnabled || ((PasswordBox)window.FindName("Pin")).IsVisible)
+                    {
+                        Console.Error.WriteLine("No unique existing session: "+found);
+                        passed=false;window.Close();return;
+                    }
+                    Capture((FrameworkElement)window.Content,"lan-found");
+                    binding=true;
+                    connect.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     tick.Start();return;
                 }
                 window.Close();
@@ -68,11 +108,7 @@ static class ReleaseSmoke
             if(!loaded)Console.WriteLine(((TextBlock)window.FindName("Detail")).Text);
             if(status=="请连接安卓板")
             {
-                var img=new RenderTargetBitmap((int)body.ActualWidth,(int)body.ActualHeight,96,96,PixelFormats.Pbgra32);
-                img.Render(body);
-                var png=new PngBitmapEncoder();
-                png.Frames.Add(BitmapFrame.Create(img));
-                using(var file=File.Create(@"work\release.png"))png.Save(file);
+                Capture(body,"release");
             }
             passed=loaded && idle && status!="连接检测未完成" && panel!=null;
             if(passed)
@@ -92,6 +128,7 @@ static class ReleaseSmoke
         var type=exe.GetType("RadarUsb.Selection");
         foreach(string file in args)
         {
+            if(file=="--check-lan-session")continue;
             using (IDisposable selection=(IDisposable)Activator.CreateInstance(type,new object[]{Path.GetFullPath(file),tools}))
             {
                 var version=type.GetField("Version").GetValue(selection);

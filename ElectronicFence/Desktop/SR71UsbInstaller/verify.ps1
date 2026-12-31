@@ -1,7 +1,8 @@
 [CmdletBinding()]
-param([string[]]$Apk = @())
+param([string[]]$Apk = @(), [switch]$CheckLanSession)
 $ErrorActionPreference = 'Stop'
 $files = @($Apk | ForEach-Object { (Resolve-Path -LiteralPath $_).Path })
+if($CheckLanSession){$files+='--check-lan-session'}
 Set-Location -LiteralPath $PSScriptRoot
 $fx=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $wpf=Join-Path $fx 'WPF'

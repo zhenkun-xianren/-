@@ -22,6 +22,7 @@ namespace RadarUsb
         public static string Client(byte last)
         { return new IPAddress(new byte[]{10,208,93,last}).ToString(); }
         public bool Shared, AnotherSession;
+        public string ListedDevices;
         public string LiveIp=Ip, LivePort="39002";
         public WifiNetwork[] Nets()
         {
@@ -41,14 +42,17 @@ namespace RadarUsb
             if(args=="connect "+Address)
             {
                 Connections++;
+                if(ConnectOK && ListedDevices=="") ListedDevices=null;
                 return new Reply(0,ConnectOK?"already connected to "+Address:"not connected to "+Address);
             }
             if(args=="devices -l")
             {
+                if(ListedDevices!=null) return new Reply(0,"List of devices attached\r\n"+ListedDevices);
                 var usb="USB-OTHER   device model:USB transport_id:1";
                 if(AnotherSession)usb+="\nother._adb-tls-connect._tcp device model:Other transport_id:900";
                 string serial=AsAlias?Key+"._adb-tls-connect._tcp":Address;
-                return new Reply(0,"List of devices attached\n"+usb+"\n"+Client(3)+":39000 device transport_id:7\n"+
+                string foreign=Services.Length==0?"":"\n"+Client(3)+":39000 device transport_id:7";
+                return new Reply(0,"List of devices attached\n"+usb+foreign+"\n"+
                     serial+(Offline?" offline":" device")+" product:sim model:Demo_WiFi transport_id:"+Id);
             }
             if(args=="-d get-serialno")return new Reply(1,"","no devices found");
@@ -58,8 +62,63 @@ namespace RadarUsb
 
     static partial class Tests
     {
+        static void DirectSessions()
+        {
+            string ip=FakeWifi.Ip+":5555";
+            string direct=ip+"     device product:sim model:Demo_WiFi device:demo transport_id:42";
+            string other=FakeWifi.Client(3)+":37115\tdevice model:Second transport_id:11";
+            string alias=FakeWifi.Key+"._adb-tls-connect._tcp. device model:Demo_WiFi transport_id:42";
+            var fake=new FakeWifi{Services="",Shared=true};
+            var wifi=new Wireless(fake,fake.Nets);
+            string invalid=String.Join("\r\n",new[]{
+                "USB-OTHER device model:USB transport_id:1",
+                "emulator-5554 device transport_id:2",
+                FakeWifi.Client(5)+":5555 offline transport_id:3",
+                FakeWifi.Client(6)+":5555 unauthorized transport_id:4",
+                "127.0.0.1:5555 device transport_id:5",
+                "192.168.71.2:5555 device transport_id:6",
+                FakeWifi.Host+":5555 device transport_id:7",
+                FakeWifi.Client(255)+":5555 device transport_id:8",
+                FakeWifi.Client(7)+":65536 device transport_id:9",
+                FakeWifi.Client(8)+":5555 device model:NoRoute",
+                FakeWifi.Client(9)+":5555 device transport_id:10x",
+                FakeWifi.Client(10)+":5555 device transport_id:0"});
+            fake.ListedDevices=invalid;
+            Check(wifi.Discover().Services.Count==0,"ignore unrelated, offline, unauthorized and invalid IP transports");
+            fake.ListedDevices=invalid+"\r\n"+direct;
+            var live=wifi.Discover().Suggested("");
+            Check(live!=null && live.Address==ip && live.LiveRoute==fake.Id && !live.Pairing,"discover existing direct IP transport without mDNS");
+            string msg;
+            bool paired;
+            var ep=wifi.Open(ip,false,"",out msg,out paired,live);
+            var link=new Bridge(fake,wifi,ep);
+            var board=link.Detect(true);
+            Check(ep!=null && board.Ready && board.Serial==ip && board.Route==fake.Id && board.Current!=null,
+                "reuse IP transport and read version without connect or pair");
+            fake.ListedDevices=direct.Replace("transport_id:42","transport_id:55");
+            Check(!link.Detect(false).Ready && wifi.Open(ip,false,"",out msg,out paired,live)==null,"recheck transport ID even at unchanged IP");
+            fake.ListedDevices=other;
+            Check(!link.Detect(false).Ready && wifi.Discover().Suggested("").Address==FakeWifi.Client(3)+":37115","different IP never inherits binding, support arbitrary port");
+            fake.ListedDevices=direct+"\n"+other;
+            Check(wifi.Discover().Suggested("")==null && wifi.Open(ip,false,"",out msg,out paired,live)==null,"second live IP before click cancels selection");
+            fake.ListedDevices=direct+"\n"+alias;
+            Check(wifi.Discover().Suggested("")==null,"named and direct connections to distinct endpoints require selection");
+            fake.LivePort="5555";
+            Check(wifi.Discover().Suggested("").Alias=="" && link.Detect(false).Ready,"deduplicate two names of one endpoint");
+            fake.ListedDevices=alias;
+            Check(!link.Detect(false).Ready,"alias cannot inherit direct binding");
+            fake.ListedDevices=direct;
+            fake.Services=FakeWifi.Both;
+            Check(wifi.Discover().Suggested("").Pairing,"pairing dialog still wins over connected IP");
+            fake.Services="";
+            fake.ApActive=false;
+            Check(!link.Detect(false).Ready && wifi.Discover().Suggested("")==null,"network loss invalidates direct binding");
+            Check(fake.Connections==0 && fake.Pairs==0 && fake.Installs==0 && fake.Starts==0 && fake.Writes==0,"existing session discovery performs no writes");
+        }
+
         static void WirelessUnit(string sample)
         {
+            DirectSessions();
             var fake=new FakeWifi();
             var wifi=new Wireless(fake,fake.Nets);
             var found=wifi.Discover();
@@ -118,10 +177,10 @@ namespace RadarUsb
                 fake.SwitchDuringInstall=true;
                 Check(!bridge.Install(device,chosen,s=>{}).Ok,"wireless drop during install");
             }
-            fake.Services="";
+            fake.Services="";fake.ListedDevices="";
             Check(wifi.Open(FakeWifi.PairAddress,true,pin,out msg,out paired)==null && paired && msg.Contains("主页"),"paired without mDNS gives manual instructions");
             Check(wifi.Open(FakeWifi.Address,false,"",out msg,out paired)!=null,"manual connect without mDNS");
-            fake.AsAlias=true;
+            fake.AsAlias=true;fake.ListedDevices=null;
             var session=wifi.Discover().Suggested("");
             Check(session!=null && session.LiveRoute==fake.Id,"reuse unique authorized TLS session");
             var activeBridge=new Bridge(fake,wifi,session);
@@ -137,7 +196,7 @@ namespace RadarUsb
 
         static void WirelessUi(string sample)
         {
-            var fake=new FakeWifi{Services=""};
+            var fake=new FakeWifi{Services="",ListedDevices=""};
             var ui=new Panel(()=>fake,fake.Nets);
             var w=ui.View;
             w.Opacity=0;w.ShowActivated=false;w.ShowInTaskbar=false;
@@ -152,6 +211,7 @@ namespace RadarUsb
             Wait(()=>label("Connection").Contains("自动查找"));
             Check(!input.IsVisible && !pin.IsVisible && !btn("Connect").IsEnabled && !btn("Install").IsEnabled && fake.Connections==0,"discovery asks for no IP or port");
             Snap(w,"wifi-connect",754,793);
+            fake.ListedDevices=null;
             fake.Services=FakeWifi.Both;
             Wait(()=>pin.IsVisible);
             Check(!input.IsVisible && !btn("PairToggle").IsVisible && !btn("Connect").IsEnabled,"PIN only when dialog is detected without clicking");
@@ -216,7 +276,7 @@ namespace RadarUsb
             Check(input.IsVisible && btn("PairToggle").IsVisible,"manual entry only under advanced");
             click("Connect");Wait(()=>btn("Choose").IsEnabled);
             Check(fake.Connections==3 && !btn("Start").IsEnabled,"reject upstream target in computer hotspot mode");
-            fake.Services="";
+            fake.Services="";fake.ListedDevices="";
             click("LanMode");click("Help");
             Wait(()=>label("Connection").Contains("自动查找"));
             Snap(w,"phone-help",644,625);
@@ -228,12 +288,26 @@ namespace RadarUsb
             Check(btn("Connect").IsEnabled && input.IsVisible && pin.IsVisible,"advanced pairing when discovery unavailable");
             click("Advanced");
             Check(pin.Password.Length==0 && input.Text=="" && !input.IsVisible && !pin.IsVisible,"leaving manual clears entered details");
+            fake.ListedDevices=FakeWifi.Address+" device transport_id:42\n"+FakeWifi.Client(4)+":35555 device transport_id:300";
+            click("Retry");Wait(()=>label("Connection").Contains("多台"));
+            Check(!btn("Connect").IsEnabled,"two existing IP devices do not enable automatic target selection");
+            fake.ListedDevices="";
             click("Advanced");input.Text=FakeWifi.Address;click("Connect");
             Wait(()=>btn("Choose").IsEnabled);
             Check(fake.Connections==4 && label("Connection").Contains("已授权"),"manual connect fallback on phone hotspot");
             fake.Offline=true;click("Retry");
             Wait(()=>label("Connection").Contains("自动查找"));
             Check(!input.IsVisible && !btn("Install").IsEnabled && !btn("Start").IsEnabled,"disconnect returns to automatic discovery");
+            fake.Offline=false;fake.Id="75";click("Retry");
+            Wait(()=>btn("Connect").IsEnabled && label("Connection").Contains("授权过"));
+            Check(label("Hint").Contains(FakeWifi.Address) && !input.IsVisible && !pin.IsVisible,"rediscover IP session on phone hotspot without mDNS or pairing");
+            Snap(w,"phone-authorized",754,793);
+            click("Connect");Wait(()=>label("Connection").Contains("无线已连接") && btn("Choose").IsEnabled);
+            Check(fake.Connections==4 && fake.Pairs==2 && !btn("Install").IsEnabled && !btn("Start").IsEnabled,
+                "rebind existing IP without reconnecting or inheriting install state");
+            fake.Id="76";click("Retry");
+            Wait(()=>!label("Connection").Contains("无线已连接"));
+            Check(!btn("Install").IsEnabled && !btn("Start").IsEnabled,"changed IP route invalidates the active UI session");
             w.Close();
         }
     }

@@ -84,7 +84,9 @@ namespace RadarUsb
         }
         public bool Matches(string serial)
         {
-            return (LiveRoute==null && serial==Address) || (Alias.Length!=0 &&
+            // A live IP transport must match its literal serial. A live TLS alias
+            // must never fall through to a different transport at the same address.
+            return ((LiveRoute==null || Alias.Length==0) && serial==Address) || (Alias.Length!=0 &&
                 String.Equals(serial.TrimEnd('.'),Alias,StringComparison.OrdinalIgnoreCase));
         }
         internal static Endpoint FromSession(string address,string alias,string route)
@@ -99,6 +101,7 @@ namespace RadarUsb
     {
         public readonly WifiNetwork[] Networks;
         public readonly List<Endpoint> Services=new List<Endpoint>();
+        public bool AmbiguousSessions;
         public Discovery(WifiNetwork[] networks, string output)
         {
             Networks=networks;
@@ -114,6 +117,7 @@ namespace RadarUsb
         }
         public Endpoint Unique(bool pairing, string ip=null)
         {
+            if(AmbiguousSessions) return null;
             var found=Services.Where(s=>s.Pairing==pairing && (ip==null || s.Ip==ip)).ToList();
             return found.Count==1 ? found[0] : null;
         }
@@ -138,23 +142,42 @@ namespace RadarUsb
             if(nets.Length==0) return new Discovery(nets,"");
             var reply=tools.Adb("mdns services",6);
             var result=new Discovery(nets,reply.Code==0?reply.Out:"");
-            if(result.Services.Count==0)
-            {
-                var active=ExistingSession(nets);
-                if(active!=null) result.Services.Add(active);
-            }
+            if(result.Services.Count==0) ExistingSessions(result);
             return result;
         }
 
-        // Some hotspots stop forwarding discovery broadcasts after pairing. Only use a
-        // unique, already authorized TLS transport. Never infer an address or probe ports.
-        Endpoint ExistingSession(WifiNetwork[] nets)
+        // ADB may keep an authorized transport even when the hotspot drops mDNS.
+        // Read the local device list only. Never guess a port or initiate a connection here.
+        void ExistingSessions(Discovery result)
         {
             var list=tools.Adb("devices -l",6);
-            if(list.Code!=0) return null;
-            var rows=Regex.Matches(list.Out,@"(?m)^(\S+\._adb-tls-connect\._tcp)\.?[ \t]+device[ \t]+[^\r\n]*?\btransport_id:(\d+)\b");
-            if(rows.Count!=1) return null;
-            string route=rows[0].Groups[2].Value;
+            if(list.Code!=0) return;
+            var rows=Regex.Matches(list.Out,@"(?m)^(\S+)[ \t]+device[ \t]+[^\r\n]*?\btransport_id:([1-9][0-9]*)(?=\s|$)");
+            string alias=null, aliasRoute=null;
+            foreach(Match row in rows)
+            {
+                string serial=row.Groups[1].Value, route=row.Groups[2].Value;
+                if(Regex.IsMatch(serial,@"^.+\._adb-tls-connect\._tcp\.?$"))
+                {
+                    // Do not query multiple named devices to decide which one is intended.
+                    if(alias!=null) { result.AmbiguousSessions=true; return; }
+                    alias=serial.TrimEnd('.');
+                    aliasRoute=route;
+                    continue;
+                }
+                var direct=Endpoint.FromSession(serial,"",route);
+                if(direct!=null && direct.Address==serial && direct.Local(result.Networks))
+                    result.Services.Add(direct);
+            }
+            if(alias==null) return;
+            var named=NamedSession(result.Networks,alias,aliasRoute);
+            // When both names refer to the same endpoint, keep the pinned IP route.
+            if(named!=null && !result.Services.Any(e=>e.Address==named.Address))
+                result.Services.Add(named);
+        }
+
+        Endpoint NamedSession(WifiNetwork[] nets, string alias, string route)
+        {
             string prefix="-t "+route+" shell ";
             var wlan=tools.Adb(prefix+"ip -4 -o addr show wlan0",5);
             if(wlan.Code!=0) return null;
@@ -162,7 +185,7 @@ namespace RadarUsb
             if(ips.Count!=1) return null;
             var port=tools.Adb(prefix+"getprop service.adb.tls.port",5);
             if(port.Code!=0 || !Regex.IsMatch(port.Out,@"\A[0-9]{1,5}\z")) return null;
-            var endpoint=Endpoint.FromSession(ips[0].Groups[1].Value+":"+port.Out,rows[0].Groups[1].Value,route);
+            var endpoint=Endpoint.FromSession(ips[0].Groups[1].Value+":"+port.Out,alias,route);
             return endpoint!=null && endpoint.Local(nets) ? endpoint : null;
         }
 

@@ -196,7 +196,7 @@ namespace RadarUsb
         void ShowDiscovered(Discovery result)
         {
             var next=result.Suggested(pairedIp);
-            bool multiple=next==null && result.Services.Count>0 && pairedIp.Length==0;
+            bool multiple=next==null && (result.AmbiguousSessions || result.Services.Count>0) && pairedIp.Length==0;
             bool dialog=result.Services.Any(x=>x.Pairing);
             string state=next!=null ? (next.Pairing?"pair":"connect")+next.Address+"|"+next.Alias+"|"+next.LiveRoute :
                 pairedIp.Length!=0?"paired":multiple?(dialog?"manyPair":"many"):
@@ -218,7 +218,7 @@ namespace RadarUsb
             else if(next!=null && next.LiveRoute!=null)
             {
                 title="已找到授权过的屏幕";
-                hint="屏幕已与这台电脑配对。";
+                hint="已授权连接  ·  "+next.Address;
                 prompt="点击「连接屏幕」，即可调整方向或下载程序。";
                 tip="无需再次输入配对码。";
             }
@@ -241,7 +241,7 @@ namespace RadarUsb
                 title=dialog?"有多台屏幕正在配对":"发现多台屏幕";
                 hint="为避免连错，请一次只连接一台。";
                 prompt=dialog?"请关闭其他屏幕的配对弹窗，只保留要下载的这一台。":"请暂时关闭其他屏幕的无线调试。";
-                tip="电脑会继续自动查找。";
+                tip="可在「高级设置」手动指定屏幕地址。";
             }
             else
             {
