@@ -12,7 +12,7 @@ using System.Windows.Threading;
 
 namespace RadarUsb
 {
-    class Fake : ICommands
+    partial class Fake : ICommands
     {
         public virtual Reply Pair(string address,string code){throw new Exception("Unexpected pairing in USB mode");}
         public string Id = "42", Serial = "demo", Mode = "device";
@@ -30,6 +30,7 @@ namespace RadarUsb
             string prefix = "-t "+Id+" ";
             if (!args.StartsWith(prefix, StringComparison.Ordinal)) throw new Exception("Unbound transport");
             string command = args.Substring(prefix.Length);
+            if(command=="shell dumpsys window displays" || command.StartsWith("shell wm ")) return Screen(command);
             if (command == "shell pm path com.sr71.radar") return new Reply(0,"package:/x/base.apk\r\n");
             if (command == "shell dumpsys package com.sr71.radar")
                 return new Reply(0,"Packages:\r\n  Package [com.sr71.radar] (abc):\r\n    userId=10400\r\n    versionCode=" +
@@ -82,7 +83,7 @@ namespace RadarUsb
             }
             Application.Current.Dispatcher.Invoke(DispatcherPriority.Background,new Action(()=>{}));
         }
-        static void Snap(Window w, string file, int width=740, int height=613)
+        static void Snap(Window w, string file, int width=740, int height=747)
         {
             FrameworkElement el=(FrameworkElement)w.Content;
             w.Width=width+16; w.Height=height+39;
@@ -214,6 +215,7 @@ namespace RadarUsb
                 File.WriteAllText(sample,"unit test fixture");
                 Unit(sample);
                 WirelessUnit(sample);
+                RotationUnit();
                 var tools=new Tools(Path.GetFullPath(@"work\test-工具"));
                 Check(Reject(()=>new Selection(sample,tools)),"real aapt2 rejects invalid APK");
                 foreach(string file in args.Where(a=>a!="--check-usb"))
@@ -230,6 +232,7 @@ namespace RadarUsb
                 }
                 Ui(sample);
                 WirelessUi(sample);
+                RotationUi(sample);
                 Console.WriteLine("Passed: " + count);
                 return 0;
             }

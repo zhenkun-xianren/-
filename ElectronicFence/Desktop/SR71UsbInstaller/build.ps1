@@ -65,7 +65,7 @@ $flags=@('/nologo','/langversion:5','/codepage:65001','/optimize+','/platform:x6
 $source=@((Get-ChildItem -LiteralPath 'src' -Filter '*.cs').FullName)
 if ($Test) {
     $flags+=@('/target:exe','/main:RadarUsb.Tests','/out:work\Tests.exe')
-    $source+=@('tests\Tests.cs','tests\WirelessTests.cs')
+    $source+=@('tests\Tests.cs','tests\WirelessTests.cs','tests\RotationTests.cs')
 } else { $flags+=@('/target:winexe','/out:SR71Radar-USB.exe') }
 & "$framework\csc.exe" @flags @source
 if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }

@@ -57,6 +57,12 @@ static class ReleaseSmoke
             bool loaded=((Button)window.FindName("Choose")).IsEnabled;
             bool idle=!((Button)window.FindName("Install")).IsEnabled &&
                 ((Button)window.FindName("Start")).Visibility==Visibility.Collapsed;
+            var rotate=(Button)window.FindName("Rotate");
+            var restore=(Button)window.FindName("RestoreDirection");
+            bool safe=rotate.IsVisible && !restore.IsEnabled &&
+                (status.Contains("已授权") || !rotate.IsEnabled);
+            Console.WriteLine("Screen rotation controls / idle safety: "+safe);
+            idle=idle && safe;
             Console.WriteLine("Shipped EXE: "+(loaded?"ready":"load failed")+" / "+status);
             Console.WriteLine("Initial download disabled + start hidden: "+idle);
             if(!loaded)Console.WriteLine(((TextBlock)window.FindName("Detail")).Text);

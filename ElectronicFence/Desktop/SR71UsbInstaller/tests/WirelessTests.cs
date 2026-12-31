@@ -21,7 +21,8 @@ namespace RadarUsb
         public int Pairs, Connections;
         public static string Client(byte last)
         { return new IPAddress(new byte[]{10,208,93,last}).ToString(); }
-        public bool Shared;
+        public bool Shared, AnotherSession;
+        public string LiveIp=Ip, LivePort="39002";
         public WifiNetwork[] Nets()
         {
             return ApActive?new[]{new WifiNetwork(IPAddress.Parse(Host),IPAddress.Parse("255.255.255.0"),!Shared)}:new WifiNetwork[0];
@@ -35,6 +36,8 @@ namespace RadarUsb
         public override Reply Adb(string args,int seconds)
         {
             if(args=="mdns services")return new Reply(0,"List of discovered mdns services\n"+Services);
+            if(args=="-t "+Id+" shell ip -4 -o addr show wlan0")return new Reply(0,"8: wlan0   inet "+LiveIp+"/24");
+            if(args=="-t "+Id+" shell getprop service.adb.tls.port")return new Reply(0,LivePort);
             if(args=="connect "+Address)
             {
                 Connections++;
@@ -43,6 +46,7 @@ namespace RadarUsb
             if(args=="devices -l")
             {
                 var usb="USB-OTHER   device model:USB transport_id:1";
+                if(AnotherSession)usb+="\nother._adb-tls-connect._tcp device model:Other transport_id:900";
                 string serial=AsAlias?Key+"._adb-tls-connect._tcp":Address;
                 return new Reply(0,"List of devices attached\n"+usb+"\n"+Client(3)+":39000 device transport_id:7\n"+
                     serial+(Offline?" offline":" device")+" product:sim model:Demo_WiFi transport_id:"+Id);
@@ -117,6 +121,18 @@ namespace RadarUsb
             fake.Services="";
             Check(wifi.Open(FakeWifi.PairAddress,true,pin,out msg,out paired)==null && paired && msg.Contains("主页"),"paired without mDNS gives manual instructions");
             Check(wifi.Open(FakeWifi.Address,false,"",out msg,out paired)!=null,"manual connect without mDNS");
+            fake.AsAlias=true;
+            var session=wifi.Discover().Suggested("");
+            Check(session!=null && session.LiveRoute==fake.Id,"reuse unique authorized TLS session");
+            var activeBridge=new Bridge(fake,wifi,session);
+            fake.Id="64";
+            Check(!activeBridge.Detect(false).Ready && wifi.Open(session.Address,false,"",out msg,out paired,session)==null,"do not reuse stale wireless transport");
+            fake.AnotherSession=true;
+            Check(wifi.Discover().Suggested("")==null,"never guess between two existing sessions");
+            fake.AnotherSession=false;fake.LiveIp=FakeWifi.Host;
+            Check(wifi.Discover().Suggested("")==null,"reject host as existing session");
+            fake.LiveIp=FakeWifi.Ip;fake.LivePort="invalid";
+            Check(wifi.Discover().Suggested("")==null,"no guessed port when active screen cannot report one");
         }
 
         static void WirelessUi(string sample)

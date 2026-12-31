@@ -60,6 +60,7 @@ namespace RadarUsb
     {
         public readonly string Ip, Address, Alias;
         public readonly bool Pairing;
+        public string LiveRoute { get; private set; }
         Endpoint(string ip, int port, string alias, bool pairing)
         { Ip=ip; Address=ip+":"+port.ToString(System.Globalization.CultureInfo.InvariantCulture); Alias=alias; Pairing=pairing; }
 
@@ -83,8 +84,14 @@ namespace RadarUsb
         }
         public bool Matches(string serial)
         {
-            return serial==Address || (Alias.Length!=0 &&
+            return (LiveRoute==null && serial==Address) || (Alias.Length!=0 &&
                 String.Equals(serial.TrimEnd('.'),Alias,StringComparison.OrdinalIgnoreCase));
+        }
+        internal static Endpoint FromSession(string address,string alias,string route)
+        {
+            var endpoint=Parse(address,false,alias);
+            if(endpoint!=null) endpoint.LiveRoute=route;
+            return endpoint;
         }
     }
 
@@ -130,7 +137,33 @@ namespace RadarUsb
             WifiNetwork[] nets=networks();
             if(nets.Length==0) return new Discovery(nets,"");
             var reply=tools.Adb("mdns services",6);
-            return new Discovery(nets,reply.Code==0?reply.Out:"");
+            var result=new Discovery(nets,reply.Code==0?reply.Out:"");
+            if(result.Services.Count==0)
+            {
+                var active=ExistingSession(nets);
+                if(active!=null) result.Services.Add(active);
+            }
+            return result;
+        }
+
+        // Some hotspots stop forwarding discovery broadcasts after pairing. Only use a
+        // unique, already authorized TLS transport. Never infer an address or probe ports.
+        Endpoint ExistingSession(WifiNetwork[] nets)
+        {
+            var list=tools.Adb("devices -l",6);
+            if(list.Code!=0) return null;
+            var rows=Regex.Matches(list.Out,@"(?m)^(\S+\._adb-tls-connect\._tcp)\.?[ \t]+device[ \t]+[^\r\n]*?\btransport_id:(\d+)\b");
+            if(rows.Count!=1) return null;
+            string route=rows[0].Groups[2].Value;
+            string prefix="-t "+route+" shell ";
+            var wlan=tools.Adb(prefix+"ip -4 -o addr show wlan0",5);
+            if(wlan.Code!=0) return null;
+            var ips=Regex.Matches(wlan.Out,@"\binet ((?:\d{1,3}\.){3}\d{1,3})/\d+\b");
+            if(ips.Count!=1) return null;
+            var port=tools.Adb(prefix+"getprop service.adb.tls.port",5);
+            if(port.Code!=0 || !Regex.IsMatch(port.Out,@"\A[0-9]{1,5}\z")) return null;
+            var endpoint=Endpoint.FromSession(ips[0].Groups[1].Value+":"+port.Out,rows[0].Groups[1].Value,route);
+            return endpoint!=null && endpoint.Local(nets) ? endpoint : null;
         }
 
         public bool IsLocal(Endpoint endpoint) { return endpoint.Local(networks()); }
@@ -156,7 +189,8 @@ namespace RadarUsb
             {
                 var current=announced.Suggested(pairedIp);
                 if(current==null || current.Pairing!=pairing || current.Address!=ep.Address ||
-                    current.Address!=suggested.Address || current.Alias!=suggested.Alias || suggested.Pairing!=pairing)
+                    current.Address!=suggested.Address || current.Alias!=suggested.Alias ||
+                    current.LiveRoute!=suggested.LiveRoute || suggested.Pairing!=pairing)
                 { message="检测到屏幕变化，请只保留目标屏幕的配对窗口，等待重新识别。"; return null; }
             }
             if(pairing)
@@ -193,6 +227,7 @@ namespace RadarUsb
 
             if(!IsLocal(ep))
             { message="网络连接已变化。请确认电脑和安卓屏幕仍在同一网络后重试。"; return null; }
+            if(ep.LiveRoute!=null) { message=""; return ep; }
             var connected=tools.Adb("connect "+ep.Address,15);
             // Some adb versions print failures with a successful exit code. The caller also checks devices -l.
             if(connected.Code!=0 || !Regex.IsMatch(connected.All,@"(?im)^(?:already )?connected to "+Regex.Escape(ep.Address)+@"\s*$"))

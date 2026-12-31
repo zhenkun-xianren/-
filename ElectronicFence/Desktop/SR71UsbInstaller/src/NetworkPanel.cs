@@ -123,7 +123,7 @@ namespace RadarUsb
             if(View.WindowState==WindowState.Normal)
             {
                 double bottom=SystemParameters.WorkArea.Bottom;
-                View.Height=Math.Min(wifi?832:744,View.MaxHeight);
+                View.Height=Math.Min(wifi?832:786,View.MaxHeight);
                 if(View.Top+View.Height>bottom) View.Top=Math.Max(SystemParameters.WorkArea.Top,bottom-View.Height);
             }
             Get<ScrollViewer>("Scroll").ScrollToHome();
@@ -198,7 +198,7 @@ namespace RadarUsb
             var next=result.Suggested(pairedIp);
             bool multiple=next==null && result.Services.Count>0 && pairedIp.Length==0;
             bool dialog=result.Services.Any(x=>x.Pairing);
-            string state=next!=null ? (next.Pairing?"pair":"connect")+next.Address+"|"+next.Alias :
+            string state=next!=null ? (next.Pairing?"pair":"connect")+next.Address+"|"+next.Alias+"|"+next.LiveRoute :
                 pairedIp.Length!=0?"paired":multiple?(dialog?"manyPair":"many"):
                 result.Networks.Length==0?"noNetwork":"search";
             if(screenState==state) return;
@@ -214,6 +214,13 @@ namespace RadarUsb
                 prompt="输入屏幕上显示的 6 位配对码";
                 tip="输入后按回车或点「配对并连接」。";
                 if(View.IsActive) pin.Focus();
+            }
+            else if(next!=null && next.LiveRoute!=null)
+            {
+                title="已找到授权过的屏幕";
+                hint="屏幕已与这台电脑配对。";
+                prompt="点击「连接屏幕」，即可调整方向或下载程序。";
+                tip="无需再次输入配对码。";
             }
             else if(next!=null)
             {

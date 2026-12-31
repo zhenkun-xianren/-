@@ -46,6 +46,7 @@ namespace RadarUsb
             progress = Get<ProgressBar>("Progress");
             readNetworks=networkReader??WifiNetwork.Active;
             SetupNetworkControls();
+            SetupRotation();
             Get<Button>("Help").Click += (s,e) => {
                 var help = Get<Border>(wirelessMode?"WifiGuide":"Guide");
                 help.Visibility = help.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
@@ -92,6 +93,7 @@ namespace RadarUsb
             retry.IsEnabled = !busy;
             Label("Note").Text = canStart ? "确认现场条件后再启动" : wirelessMode ? "安装期间请保持网络连接" : "安装期间请保持 USB 连接";
             NetworkButtons();
+            RotationButtons();
         }
 
         void Message(string title, string detail, bool error, int percentage)
@@ -125,6 +127,7 @@ namespace RadarUsb
             progress.IsIndeterminate = false;
             Buttons();
             ReadyMessage();
+            if(board.Ready && !directionChecked) RefreshDirection();
         }
 
         void Error(string title, string detail)
@@ -161,6 +164,7 @@ namespace RadarUsb
                 showResult = false;
                 ClearFile();
             }
+            if(!next.Same(board)) ResetDirection();
             board = next;
             Label("Connection").Text = next.Title;
             Label("Hint").Text = next.Hint;
@@ -169,6 +173,7 @@ namespace RadarUsb
                 next.State == Link.Fault ? "#C85D36" : "#C88116");
             Label("Installed").Text = next.Current == null ? (next.Ready ? "未安装或未读到" : "—") : next.Current.Display;
             Buttons(); ReadyMessage();
+            if(board.Ready && !busy && !readingDirection && !directionChecked) RefreshDirection();
         }
 
         async void Initialize()
@@ -216,7 +221,11 @@ namespace RadarUsb
                         return new Board(Link.Ready, probe.Serial, probe.Route, probe.Model, previous.Current,probe.Address);
                     }
                 });
-                if (!closed && stamp == epoch) Display(next);
+                if (!closed && stamp == epoch)
+                {
+                    Display(next);
+                    if(next.Ready && !readingDirection && (full || ticks%6==0)) RefreshDirection();
+                }
             }
             catch (Exception ex)
             {

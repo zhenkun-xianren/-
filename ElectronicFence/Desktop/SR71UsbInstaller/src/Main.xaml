@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="SR71Radar  ·  安卓板下载助手" Width="770" Height="744" MinWidth="660" MinHeight="490"
+ Title="SR71Radar  ·  安卓板下载助手" Width="770" Height="786" MinWidth="660" MinHeight="490"
  WindowStartupLocation="CenterScreen" Background="#F1F5F8" FontFamily="Microsoft YaHei UI, Microsoft YaHei"
  FontSize="14" Foreground="#162F43" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
  <Window.Resources>
@@ -55,7 +55,7 @@
   </Border>
   <Border DockPanel.Dock="Bottom" Background="#F1F5F8" Padding="27,6,27,15">
    <DockPanel>
-    <TextBlock DockPanel.Dock="Right" FontFamily="Segoe UI" Foreground="#5C7385" FontSize="12" Text="v1.1.0"/>
+    <TextBlock DockPanel.Dock="Right" FontFamily="Segoe UI" Foreground="#5C7385" FontSize="12" Text="v1.2.0"/>
     <TextBlock Style="{StaticResource Sub}" Text="仅用于 SR71Radar 电子围栏软件   ·   USB / 电脑热点 / 手机热点及局域网" FontSize="12"/>
    </DockPanel>
   </Border>
@@ -90,6 +90,25 @@
         <TextBlock x:Name="Hint" Text="正在准备安卓工具，请稍候…" Margin="0,6,0,0" Style="{StaticResource Sub}"/>
        </StackPanel>
       </DockPanel>
+      <StackPanel x:Name="DirectionPanel" Margin="0,15,0,0">
+       <Border Height="1" Background="#E2EAEF" Margin="0,0,0,13"/>
+       <DockPanel>
+        <Button x:Name="RestoreDirection" DockPanel.Dock="Right" Content="恢复原方向" Height="38" Margin="8,0,0,0" Padding="12,0" ToolTip="恢复本次连接旋转前的系统设置。断开后记录清空。"/>
+        <Button x:Name="Rotate" DockPanel.Dock="Right" Height="38" Padding="12,0" Background="#E6F6F0" BorderBrush="#B7E4D7" ToolTip="将整块屏幕转到相反方向，影响桌面及所有应用">
+         <StackPanel Orientation="Horizontal">
+          <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 2,7 A 7,7 0 1 1 4,14 M 2,2 L 2,7 7,7" VerticalAlignment="Center" Margin="0,0,7,0"/>
+          <TextBlock x:Name="RotateText" Text="旋转 180°"/>
+         </StackPanel>
+        </Button>
+        <StackPanel Margin="0,0,10,0">
+         <StackPanel Orientation="Horizontal">
+          <TextBlock Text="整屏方向" FontSize="15" FontWeight="SemiBold"/>
+          <TextBlock x:Name="Angle" Text="—" FontWeight="SemiBold" Foreground="#007A68" FontSize="16" Margin="10,0,0,0"/>
+         </StackPanel>
+         <TextBlock x:Name="DirectionHint" Text="连接屏幕后可调整，无需选择 APK。" Style="{StaticResource Sub}" Margin="0,3,0,0"/>
+        </StackPanel>
+       </DockPanel>
+      </StackPanel>
       <StackPanel x:Name="NetworkForm" Visibility="Collapsed" Margin="0,13,0,0">
        <Border Height="1" Background="#E2EAEF" Margin="0,0,0,10"/>
        <DockPanel>

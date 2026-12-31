@@ -60,7 +60,7 @@ namespace RadarUsb
         { Title = title; Detail = detail; Device = device; Ok = device != null; }
     }
 
-    internal sealed class Bridge
+    internal sealed partial class Bridge
     {
         readonly ICommands tools;
         readonly Wireless wifi;
@@ -103,6 +103,7 @@ namespace RadarUsb
             string route = Regex.Match(desc, @"\btransport_id:(\d+)\b").Groups[1].Value;
             if (row.Groups[2].Value != "device") return FailedProbe(new Reply(1, row.Groups[2].Value));
             if (route == "" || serial == "unknown") return new Board(Link.Fault);
+            if (wifi!=null && endpoint.LiveRoute!=null && endpoint.LiveRoute!=route) return new Board(Link.Missing);
             string model = Regex.Match(desc, @"\bmodel:(\S+)").Groups[1].Value.Replace('_', ' ');
             string address=wifi==null ? "" : endpoint.Address;
             var board = new Board(Link.Ready, serial, route, model, null, address);
