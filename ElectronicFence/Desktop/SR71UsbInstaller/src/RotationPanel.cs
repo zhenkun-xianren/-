@@ -9,18 +9,22 @@ namespace RadarUsb
         ScreenDirection direction, original;
         bool readingDirection, directionChecked, turning, directionError;
         string directionNote="";
-        Button rotate, restoreDirection;
+        Button left, right, rotate, restoreDirection;
 
         void SetupRotation()
         {
+            left=Get<Button>("RotateLeft");
+            right=Get<Button>("RotateRight");
             rotate=Get<Button>("Rotate");
             restoreDirection=Get<Button>("RestoreDirection");
+            left.Click+=(s,e)=>{ if(left.IsEnabled) ChangeDirection(Turn.Left); };
+            right.Click+=(s,e)=>{ if(right.IsEnabled) ChangeDirection(Turn.Right); };
             rotate.Click+=(s,e)=>{
                 if(!rotate.IsEnabled) return;
                 if(direction==null) RefreshDirection();
-                else ChangeDirection(false);
+                else ChangeDirection(Turn.Half);
             };
-            restoreDirection.Click+=(s,e)=>{ if(restoreDirection.IsEnabled) ChangeDirection(true); };
+            restoreDirection.Click+=(s,e)=>{ if(restoreDirection.IsEnabled) ChangeDirection(Turn.Restore); };
         }
 
         void ResetDirection()
@@ -35,9 +39,15 @@ namespace RadarUsb
             Get<StackPanel>("DirectionPanel").Visibility=VisibleWhen(!wirelessMode || board.Ready);
             bool retryRead=board.Ready && directionChecked && direction==null && !readingDirection;
             bool available=!busy && board.Ready && !readingDirection;
-            rotate.IsEnabled=available && (retryRead || (direction!=null && original==null));
+            left.IsEnabled=right.IsEnabled=available && direction!=null;
+            rotate.IsEnabled=available && (retryRead || direction!=null);
             restoreDirection.IsEnabled=available && direction!=null && original!=null;
-            Label("RotateText").Text=retryRead?"重读方向":"旋转 180°";
+            rotate.Content=retryRead?"重读方向":"旋转 180°";
+            left.ToolTip=TurnHint(Turn.Left);
+            right.ToolTip=TurnHint(Turn.Right);
+            rotate.ToolTip=retryRead?"只读取当前屏幕方向":TurnHint(Turn.Half);
+            restoreDirection.ToolTip=original==null?"本次连接尚未调整方向":
+                "恢复首次调整前的设置，当时屏幕为 "+original.Angle+"。断开后记录清空。";
             Label("Angle").Text=direction==null?"—":direction.Angle;
             string hint=directionNote;
             if(!board.Ready) hint="连接屏幕后可调整，无需选择 APK。";
@@ -46,6 +56,12 @@ namespace RadarUsb
             else if(hint=="") hint="桌面和所有应用一起转动，无需安装 APK。";
             Label("DirectionHint").Text=hint;
             Label("DirectionHint").Foreground=Ink(directionError && !turning?"#A33E24":"#51687C");
+        }
+
+        string TurnHint(Turn turn)
+        {
+            return direction==null ? "等待读取屏幕角度" :
+                "整屏从 "+direction.Angle+" 转到 "+direction.Turned(turn).Angle+"，影响桌面和所有应用。";
         }
 
         async void RefreshDirection()
@@ -81,9 +97,9 @@ namespace RadarUsb
             if(board.Ready && !busy && !directionChecked) RefreshDirection();
         }
 
-        async void ChangeDirection(bool undo)
+        async void ChangeDirection(Turn turn)
         {
-            if(closed || busy || readingDirection || !board.Ready || direction==null || undo!=(original!=null)) return;
+            if(closed || busy || readingDirection || !board.Ready || direction==null || (turn==Turn.Restore && original==null)) return;
             var target=board;
             var current=bridge;
             var shown=direction;
@@ -93,7 +109,7 @@ namespace RadarUsb
             Buttons();
             try
             {
-                var result=await Task.Run(()=>{lock(wire) return current.Rotate(target,shown,previous);});
+                var result=await Task.Run(()=>{lock(wire) return current.Rotate(target,shown,turn,previous);});
                 direction=result.Current;
                 original=result.Undo;
                 directionNote=result.Text;

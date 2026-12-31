@@ -50,6 +50,11 @@ static class ReleaseSmoke
                 passed=passed && connected=="无线已连接 · 已授权" && !((Button)window.FindName("Install")).IsEnabled
                     && !((Button)window.FindName("Start")).IsEnabled && !((Button)window.FindName("RestoreDirection")).IsEnabled;
                 Console.WriteLine("Existing LAN transport: "+connected+" / "+version);
+                var angle=((TextBlock)window.FindName("Angle")).Text;
+                bool ready=((Button)window.FindName("RotateLeft")).IsEnabled && ((Button)window.FindName("RotateRight")).IsEnabled
+                    && ((Button)window.FindName("Rotate")).IsEnabled && Array.IndexOf(new[]{"0°","90°","180°","270°"},angle)>=0;
+                Console.WriteLine("Connected rotation controls (read only): "+ready+" / "+angle);
+                passed=passed && ready;
                 if(passed) Capture((FrameworkElement)window.Content,"lan-connected");
                 window.Close();
                 return;
@@ -98,9 +103,11 @@ static class ReleaseSmoke
             bool idle=!((Button)window.FindName("Install")).IsEnabled &&
                 ((Button)window.FindName("Start")).Visibility==Visibility.Collapsed;
             var rotate=(Button)window.FindName("Rotate");
+            var left=(Button)window.FindName("RotateLeft");
+            var right=(Button)window.FindName("RotateRight");
             var restore=(Button)window.FindName("RestoreDirection");
-            bool safe=rotate.IsVisible && !restore.IsEnabled &&
-                (status.Contains("已授权") || !rotate.IsEnabled);
+            bool safe=rotate.IsVisible && left.IsVisible && right.IsVisible && !restore.IsEnabled &&
+                (status.Contains("已授权") || (!rotate.IsEnabled && !left.IsEnabled && !right.IsEnabled));
             Console.WriteLine("Screen rotation controls / idle safety: "+safe);
             idle=idle && safe;
             Console.WriteLine("Shipped EXE: "+(loaded?"ready":"load failed")+" / "+status);
