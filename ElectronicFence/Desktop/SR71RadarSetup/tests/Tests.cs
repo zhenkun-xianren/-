@@ -56,7 +56,40 @@ namespace SR71 {
             b.changeAt=b.Ms+500;
             return session.PowerCycle(current,4,current.Id);
         }
+        static void AnnouncementTests(){
+            var bytes=new byte[]{170,170,170,170,170,170,170,170};
+            var boot=new Frame(0,0x700,bytes);
+            Assert(Protocol.IsPowerOn(boot),"eight AA startup announcement");
+            Assert(!Protocol.IsPowerOn(new Frame(0,0x730,bytes)),"only base heartbeat");
+            Assert(!Protocol.IsPowerOn(new Frame(0,0x700,170,170,170)),"do not drop short heartbeat");
+            Assert(!Protocol.IsPowerOn(new Frame(0,0x700,170,170,170,170,170,170,170,0)),"entire payload required");
+            var read=new WindowRead();
+            read.Push(boot,0);
+            Assert(read.Origin==null && read.State==null && read.Complete()==null,"no ID or version from announcement");
+            var id0=new Frame(0,0x201,192,0,0,0,0,4,0,0);
+            read.Push(id0,150);read.Push(id0,1150);
+            Assert(read.Complete()==null,"announcement cannot stand in for ID 0 firmware");
+            read.Push(new Frame(0,0x700,2,1,8),1200);
+            Assert(read.Complete().Version=="2.1.8" && read.Complete().Id==0,"ID 0 still recognized");
+            Fails(()=>read.Push(boot,1600),"上电标记");
+            var other=new WindowRead();other.Push(boot,0);
+            Fails(()=>other.Push(new Frame(1,0x740,1,3,7),100),"多个通道");
+            var duplicate=new WindowRead();duplicate.Push(boot,0);
+            Fails(()=>duplicate.Push(boot,50),"上电标记");
+            var empty=new Frame[0];
+            var good=BootWith(t=>t==0?new[]{boot}:t==100?new[]{new Frame(0,0x64a,0,0,0,0)}:empty);
+            var session=good.Session();var before=session.Detect();good.changeAt=good.Ms+500;
+            var after=session.PowerCycle(before,4,4);
+            Assert(after.Matches(4) && after.Version=="1.3.7" && session.BootNote.Contains("上电标记") && good.Count==0,"announcement then object frames then real status");
+            Fails(()=>Restart(BootWith(t=>t==0?new[]{new Frame(1,0x700,bytes)}:empty)),"复验通道不同");
+            Fails(()=>Restart(BootWith(t=>t==500?new[]{boot}:empty)),"上电标记");
+            Fails(()=>Restart(BootWith(t=>t==0?new[]{new Frame(0,0x700,170,170,170,170,170,170,170,0)}:empty)),"多个编号");
+            Fails(()=>Restart(BootWith(t=>t==0?new[]{boot}:t==700?new[]{new Frame(0,0x700,1,3,7)}:empty)),"多个编号");
+            var fw=BootWith(t=>t==0?new[]{boot}:empty);fw.wrongFirmware=true;
+            Fails(()=>Restart(fw),"版本");
+        }
         static void BootTests(){
+            AnnouncementTests();
             // Only the first poll after power returns has a heartbeat at ID 0.
             Frame[] empty=new Frame[0], zero={new Frame(0,0x700,1,3,7)};
             var b=BootWith(t=>t==0?zero:empty);

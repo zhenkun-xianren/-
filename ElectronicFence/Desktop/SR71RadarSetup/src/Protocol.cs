@@ -25,6 +25,13 @@ namespace SR71 {
 
     // SR71Radar 1.5.1 / Sr71Protocol.kt. These fields are contained within individual bytes.
     static class Protocol {
+        // A power-up announcement on the base heartbeat address is not a
+        // firmware version and is not evidence of a sensor with ID zero.
+        internal static bool IsPowerOn(Frame f) {
+            if(f.Id!=0x700 || f.Bytes.Length!=8)return false;
+            foreach(byte b in f.Bytes)if(b!=0xAA)return false;
+            return true;
+        }
         internal static int Sensor(int id) {
             int group=id & 0x78f;
             return id>=0 && id<=0x7ff && (group==0x201 || group==0x700 || group==0x60a ||
@@ -70,11 +77,20 @@ namespace SR71 {
         int stable;
         long first=-1, last=-1, started=-1;
         internal Frame Origin {get;private set;}
+        internal Frame Announcement {get;private set;}
         string version;
         internal Radar State;
         internal void Push(Frame f, long now) {
             int id=Protocol.Sensor(f.Id);
             if(id<0) return;
+            if(Announcement!=null && Announcement.Port!=f.Port)
+                throw new CheckFailed("上电标记来自 CAN"+(Announcement.Port+1)+"，随后收到 "+f.Source+"。请检查是否连接了多个通道。");
+            if(Protocol.IsPowerOn(f)) {
+                if(Origin!=null || Announcement!=null)
+                    throw new CheckFailed("检测过程中再次收到上电标记。请检查雷达供电和接线，等待稳定后重新检测。");
+                Announcement=f;
+                return;
+            }
             if(Origin==null) {Origin=f;started=now;}
             else if(Origin.Port!=f.Port || Protocol.Sensor(Origin.Id)!=id) {
                 string reason=Origin.Port!=f.Port?"多个 CAN 通道":"同一通道出现多个编号";
@@ -143,6 +159,8 @@ namespace SR71 {
                 if(r!=null && clock.Ms-start>=2150 && (reboot==null || read.Sustained(clock.Ms))) {
                     if(!afterWrite || (r.Matches(goal) && r.WriteOk)) {
                         bus.EnsurePresent();
+                        if(reboot!=null && read.Announcement!=null)
+                            BootNote="已识别上电标记，CAN"+(r.Port+1)+" 稳定读到 ID "+r.Id+"。";
                         return r;
                     }
                 }
@@ -187,6 +205,8 @@ namespace SR71 {
                 if(clock.Ms-check>=900) {bus.EnsurePresent();check=clock.Ms;}
                 foreach(Frame f in bus.Poll()) {
                     if(Protocol.Sensor(f.Id)<0) continue;
+                    if(Protocol.IsPowerOn(f) && f.Port==before.Port)
+                        throw new CheckFailed("在断电确认前收到上电标记。请重新检测，等助手提示重新上电后再恢复雷达供电。");
                     if(Protocol.Sensor(f.Id)!=goal || f.Port!=before.Port)
                         throw new CheckFailed("等待断电时，原为 CAN"+(before.Port+1)+" / ID "+goal+"，又收到 "+f.Source+"。请检查接线，只给原雷达重新上电。");
                     last=clock.Ms;

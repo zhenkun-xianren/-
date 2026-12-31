@@ -8,11 +8,11 @@ SilentInstall silent
 AutoCloseWindow true
 SetCompress off
 CRCCheck force
-VIProductVersion "1.1.1.0"
+VIProductVersion "1.1.2.0"
 VIAddVersionKey /LANG=2052 "ProductName" "SR71 雷达配置助手"
 VIAddVersionKey /LANG=2052 "FileDescription" "SR71 雷达配置助手"
-VIAddVersionKey /LANG=2052 "FileVersion" "1.1.1.0"
-VIAddVersionKey /LANG=2052 "ProductVersion" "1.1.1.0"
+VIAddVersionKey /LANG=2052 "FileVersion" "1.1.2.0"
+VIAddVersionKey /LANG=2052 "ProductVersion" "1.1.2.0"
 VIAddVersionKey /LANG=2052 "LegalCopyright" ""
 LoadLanguageFile "${NSISDIR}\Contrib\Language files\SimpChinese.nlf"
 !ifdef TEST_RELEASE

@@ -15,7 +15,7 @@ using System.Runtime.InteropServices;
 
 [assembly: AssemblyTitle("SR71 雷达配置助手")]
 [assembly: AssemblyProduct("SR71 雷达配置助手")]
-[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyVersion("1.1.2.0")]
 namespace SR71 {
     static class App {
         [DllImport("kernel32.dll",CharSet=CharSet.Unicode)] static extern bool SetDllDirectory(string path);
@@ -239,6 +239,8 @@ namespace SR71 {
                     }
                     foreach(Frame f in bus.Poll()) {
                         if(Protocol.Sensor(f.Id)<0) continue;
+                        if(Protocol.IsPowerOn(f))
+                            throw new CheckFailed("检测到雷达重新上电。请检查供电，等雷达稳定后重新检测。");
                         if(f.Port!=current.Port || Protocol.Sensor(f.Id)!=current.Id)
                             throw new CheckFailed("原为 CAN"+(current.Port+1)+" / ID "+current.Id+"，又收到 "+f.Source+"。请断电后只接一台雷达和一个通道，再重新检测。");
                         if(f.Id==0x201+current.Id*16) {
