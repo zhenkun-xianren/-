@@ -1,0 +1,301 @@
+using System;
+using System.IO;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Microsoft.Win32;
+
+namespace RadarUsb
+{
+    internal sealed class Panel
+    {
+        public readonly Window View;
+        readonly DispatcherTimer timer = new DispatcherTimer();
+        readonly object wire = new object();
+        readonly Button choose, install, start, retry;
+        readonly ProgressBar progress;
+        readonly Func<ICommands> factory;
+        ICommands tools;
+        Bridge bridge;
+        Board board = new Board(Link.Missing), verified, selectedFor;
+        Selection selected;
+        bool busy, polling, closed, showResult;
+        int epoch, ticks;
+
+        T Get<T>(string name) where T : class { return (T)View.FindName(name); }
+        TextBlock Label(string name) { return Get<TextBlock>(name); }
+        static Brush Ink(string hex) { return (Brush)new BrushConverter().ConvertFromString(hex); }
+
+        public Panel(Func<ICommands> create)
+        {
+            factory = create;
+            var asm = Assembly.GetExecutingAssembly();
+            using (var stream = asm.GetManifestResourceStream("view"))
+                View = (Window)XamlReader.Load(stream);
+            using (var icon = System.Drawing.Icon.ExtractAssociatedIcon(asm.Location))
+                if (icon != null) View.Icon = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(
+                    icon.Handle, Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+            View.MaxHeight = Math.Max(465, SystemParameters.WorkArea.Height);
+            choose = Get<Button>("Choose"); install = Get<Button>("Install");
+            start = Get<Button>("Start"); retry = Get<Button>("Retry");
+            progress = Get<ProgressBar>("Progress");
+            Get<Button>("Help").Click += (s,e) => {
+                var help = Get<Border>("Guide");
+                help.Visibility = help.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+                Get<Button>("Help").Content = help.Visibility == Visibility.Visible ? "收起帮助" : "连接帮助";
+                Get<ScrollViewer>("Scroll").ScrollToHome();
+            };
+            choose.Click += (s,e) => {
+                var picker = new OpenFileDialog {
+                    Title = "选择 SR71Radar 安装包",
+                    Filter = "安卓安装包 (*.apk;*.apk.1.1)|*.apk;*.apk.1.1",
+                    Multiselect = false, CheckFileExists = true, RestoreDirectory = true
+                };
+                if (picker.ShowDialog(View) == true) SelectFile(picker.FileName);
+            };
+            install.Click += (s,e) => InstallSelected();
+            start.Click += (s,e) => RunInstalled();
+            retry.Click += (s,e) => { if (bridge == null) Initialize(); else Poll(true); };
+            timer.Interval = TimeSpan.FromSeconds(2.5);
+            timer.Tick += (s,e) => Poll(false);
+            View.Loaded += (s,e) => Initialize();
+            View.Closing += (s,e) => {
+                if (busy) { e.Cancel = true; Label("Note").Text = "请等待当前操作结束后关闭"; return; }
+                closed = true;
+                timer.Stop();
+                if (selected != null) selected.Dispose();
+            };
+            Buttons();
+        }
+
+        void Buttons()
+        {
+            bool canStart = verified != null && verified.Same(board);
+            Label("TargetCaption").Text = canStart ? "本次安装版本" : "待安装版本";
+            choose.IsEnabled = !busy && tools != null;
+            install.IsEnabled = !busy && board.Ready && selected != null && !canStart;
+            install.Visibility = canStart ? Visibility.Collapsed : Visibility.Visible;
+            start.Visibility = canStart ? Visibility.Visible : Visibility.Collapsed;
+            start.IsEnabled = !busy && canStart;
+            retry.IsEnabled = !busy;
+            Label("Note").Text = canStart ? "确认现场条件后再启动" : "安装期间请保持 USB 连接";
+        }
+
+        void Message(string title, string detail, bool error, int percentage)
+        {
+            Label("Status").Text = title;
+            Label("Status").Foreground = Ink(error ? "#AD4326" : percentage == 100 ? "#006E5C" : "#162F43");
+            Label("Detail").Text = detail;
+            progress.Foreground = Ink(error ? "#C85D36" : "#007A68");
+            progress.Value = percentage;
+        }
+
+        void ReadyMessage()
+        {
+            if (showResult || busy) return;
+            if (!board.Ready) Message("等待连接", "如未能识别设备，请点击右上角的「连接帮助」。", false, 0);
+            else if (selected == null) Message("请选择安装包", "只接受 SR71Radar 电子围栏程序。选择文件后，请核对文件名和版本。", false, 0);
+            else Message("准备就绪", "请确认目标设备和安装包。点击「一键下载」后才会开始安装。", false, 0);
+        }
+
+        void Working(string title)
+        {
+            busy = true; ++epoch; showResult = false;
+            progress.IsIndeterminate = true;
+            Message(title, "请保持连接，操作完成后会在此显示结果。", false, 0);
+            Buttons();
+        }
+
+        void Complete()
+        {
+            busy = false;
+            progress.IsIndeterminate = false;
+            Buttons();
+            ReadyMessage();
+        }
+
+        void Error(string title, string detail)
+        {
+            showResult = true;
+            Message(title, detail, true, 0);
+        }
+
+        void ClearFile()
+        {
+            if (selected != null) selected.Dispose();
+            selected = null;
+            selectedFor = null;
+            Label("Filename").Text = "请手动选择 APK 文件";
+            Label("Filename").ToolTip = null;
+            Label("Target").Text = "—";
+        }
+
+        internal void Display(Board next)
+        {
+            if (selected != null && next.Ready)
+            {
+                if (selectedFor == null) selectedFor = next;
+                else if (!selectedFor.Same(next))
+                {
+                    ClearFile();
+                    Error("USB 连接已更换", "为防止误装，请确认目标安卓板，再重新选择 APK。");
+                }
+            }
+            if (verified != null && (!verified.Same(next) ||
+                (next.Current != null && !verified.Current.Same(next.Current))))
+            {
+                verified = null;
+                showResult = false;
+                ClearFile();
+            }
+            board = next;
+            Label("Connection").Text = next.Title;
+            Label("Hint").Text = next.Hint;
+            Get<System.Windows.Shapes.Ellipse>("Dot").Fill = Ink(next.Ready ? "#008568" :
+                next.State == Link.Fault ? "#C85D36" : "#C88116");
+            Label("Installed").Text = next.Current == null ? (next.Ready ? "未安装或未读到" : "—") : next.Current.Display;
+            Buttons(); ReadyMessage();
+        }
+
+        async void Initialize()
+        {
+            if (busy || bridge != null) return;
+            Working("正在准备安卓工具");
+            try
+            {
+                tools = await Task.Run(factory);
+                bridge = new Bridge(tools);
+                timer.Start();
+            }
+            catch (Exception ex)
+            {
+                Display(new Board(Link.Fault));
+                Error("安卓工具准备失败", "请检查磁盘空间和用户目录权限，点击「重新检测」。" + ex.Message);
+            }
+            finally { Complete(); }
+            if (bridge != null) Poll(true);
+        }
+
+        async void Poll(bool full)
+        {
+            if (busy || closed || polling || bridge == null) return;
+            polling = true;
+            int stamp = epoch;
+            try
+            {
+                Board previous = board;
+                var next = await Task.Run(() => {
+                    lock (wire)
+                    {
+                        var probe = bridge.Detect(false);
+                        if (!probe.Ready) return probe;
+                        if (full || !probe.Same(previous) || (++ticks % 6 == 0)) return bridge.Detect(true);
+                        return new Board(Link.Ready, probe.Serial, probe.Route, probe.Model, previous.Current);
+                    }
+                });
+                if (!closed && stamp == epoch) Display(next);
+            }
+            catch (Exception ex)
+            {
+                if (!closed && stamp == epoch)
+                {
+                    Display(new Board(Link.Fault));
+                    Label("Hint").Text = "请检查 USB 驱动和安卓工具。" + ex.Message;
+                }
+            }
+            finally { polling = false; }
+        }
+
+        internal async void SelectFile(string file)
+        {
+            if (busy || tools == null) return;
+            verified = null;
+            Working("正在读取安装包");
+            ClearFile();
+            Label("Filename").Text = "正在读取…";
+            try
+            {
+                selected = await Task.Run(() => new Selection(file, tools));
+                selectedFor = board.Ready ? board : null;
+                Label("Filename").Text = selected.FileName;
+                Label("Filename").ToolTip = file;
+                Label("Target").Text = selected.Version.Display;
+            }
+            catch (Exception ex)
+            {
+                Label("Filename").Text = "请重新选择 APK 文件";
+                Error("无法使用这个文件", ex.Message);
+            }
+            finally { Complete(); }
+        }
+
+        internal async void InstallSelected()
+        {
+            if (busy || selected == null || !board.Same(selectedFor) || verified != null) return;
+            Board target = board;
+            Working("正在准备下载");
+            try
+            {
+                var result = await Task.Run(() => {
+                    lock (wire)
+                        return bridge.Install(target, selected, title => View.Dispatcher.Invoke(() => Label("Status").Text = title));
+                });
+                showResult = true;
+                if (result.Ok)
+                {
+                    verified = result.Device;
+                    selected.Dispose();
+                    selected = null;
+                    selectedFor = null;
+                    Display(verified);
+                }
+                Message(result.Title, result.Detail, !result.Ok, result.Ok ? 100 : 0);
+            }
+            catch (Exception ex) { Error("未确认安装结果", "请核对设备和板上版本。" + ex.Message); }
+            finally { Complete(); }
+            Poll(true);
+        }
+
+        internal async void RunInstalled()
+        {
+            if (busy || verified == null || !verified.Same(board)) return;
+            Board target = verified;
+            Working("正在启动 SR71Radar");
+            try
+            {
+                var result = await Task.Run(() => { lock (wire) return bridge.Start(target); });
+                showResult = true;
+                Message(result.Title, result.Detail, !result.Ok, 100);
+            }
+            catch (Exception ex) { Error("已安装，启动未确认", ex.Message); }
+            finally { Complete(); }
+            Poll(true);
+        }
+    }
+
+    internal static class Program
+    {
+        [STAThread]
+        public static void Main()
+        {
+            bool first;
+            using (var mutex = new Mutex(true, @"Local\SR71Radar_Usb_Installer_1", out first))
+            {
+                if (!first) { MessageBox.Show("下载助手已打开，请切换到原窗口。", "安卓板下载助手"); return; }
+                try
+                {
+                    var app = new Application();
+                    var ui = new Panel(Tools.Prepare);
+                    app.Run(ui.View);
+                }
+                catch (Exception ex) { MessageBox.Show("程序无法继续运行。\n" + ex.GetBaseException().Message, "安卓板下载助手"); }
+                finally { mutex.ReleaseMutex(); }
+            }
+        }
+    }
+}

@@ -1,0 +1,155 @@
+using System;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace RadarUsb
+{
+    internal enum Link { Missing, Unauthorized, Offline, Several, Fault, Ready }
+
+    internal sealed class Board
+    {
+        public readonly Link State;
+        public readonly string Serial, Route, Model;
+        public readonly Release Current;
+        public Board(Link state, string serial = "", string route = "", string model = "", Release version = null)
+        { State = state; Serial = serial; Route = route; Model = model; Current = version; }
+        public bool Ready { get { return State == Link.Ready; } }
+        public bool Same(Board other)
+        { return Ready && other != null && other.Ready && Serial == other.Serial && Route == other.Route; }
+        public string Prefix { get { return "-t " + Route + " "; } }
+        public string Title
+        {
+            get
+            {
+                switch (State)
+                {
+                    case Link.Unauthorized: return "等待安卓板授权";
+                    case Link.Offline: return "安卓板暂时无响应";
+                    case Link.Several: return "请只连接一台安卓板";
+                    case Link.Fault: return "连接检测未完成";
+                    case Link.Ready: return "USB 已连接 · 已授权";
+                    default: return "请连接安卓板";
+                }
+            }
+        }
+        public string Hint
+        {
+            get
+            {
+                switch (State)
+                {
+                    case Link.Unauthorized: return "请解锁安卓板，核对电脑后，在 USB 调试提示中点「允许」。";
+                    case Link.Offline: return "请等待安卓板启动完成。若仍无响应，请重新插拔 USB 数据线。";
+                    case Link.Several: return "请拔掉其他安卓设备，只留下要安装程序的那一台。";
+                    case Link.Fault: return "请检查 USB 驱动，关闭占用设备的调试工具后重新检测。";
+                    case Link.Ready: return (Model == "" ? "安卓板" : Model) + "  ·  " + Serial;
+                    default: return "请用 USB 数据线连接电脑和安卓板的调试口，保持安卓板开机。";
+                }
+            }
+        }
+    }
+
+    internal sealed class Outcome
+    {
+        public readonly bool Ok;
+        public readonly string Title, Detail;
+        public readonly Board Device;
+        public Outcome(string title, string detail, Board device = null)
+        { Title = title; Detail = detail; Device = device; Ok = device != null; }
+    }
+
+    internal sealed class Bridge
+    {
+        readonly ICommands tools;
+        public Bridge(ICommands tools) { this.tools = tools; }
+
+        static Board FailedProbe(Reply reply)
+        {
+            if (reply.Has("more than one")) return new Board(Link.Several);
+            if (reply.Has("unauthorized") || reply.Has("authorizing")) return new Board(Link.Unauthorized);
+            if (reply.Has("offline")) return new Board(Link.Offline);
+            if (reply.Has("no devices") || reply.Has("no device") || reply.Has("not found")) return new Board(Link.Missing);
+            return new Board(Link.Fault);
+        }
+
+        public Board Detect(bool readVersion)
+        {
+            // -d delegates USB-only selection to ADB. Never use the first device in the global list.
+            var usb = tools.Adb("-d get-serialno", 9);
+            if (usb.Code != 0 || String.IsNullOrWhiteSpace(usb.Out)) return FailedProbe(usb);
+            var list = tools.Adb("devices -l", 8);
+            if (list.Code != 0) return FailedProbe(list);
+            var matches = Regex.Matches(list.Out, @"(?m)^(\S+)[ \t]+(\S+)([^\r\n]*)")
+                .Cast<Match>().Where(m => m.Groups[1].Value == usb.Out).ToArray();
+            if (matches.Length == 0) return FailedProbe(new Reply(1, usb.All + "\nnot found"));
+            if (matches.Length != 1) return new Board(Link.Several);
+            var row = matches[0];
+            string desc = row.Groups[3].Value;
+            string route = Regex.Match(desc, @"\btransport_id:(\d+)\b").Groups[1].Value;
+            if (row.Groups[2].Value != "device") return FailedProbe(new Reply(1, row.Groups[2].Value));
+            if (route == "" || usb.Out == "unknown") return new Board(Link.Fault);
+            string model = Regex.Match(desc, @"\bmodel:(\S+)").Groups[1].Value.Replace('_', ' ');
+            var board = new Board(Link.Ready, usb.Out, route, model);
+            if (!readVersion) return board;
+            return new Board(Link.Ready, usb.Out, route, model, ReadVersion(board));
+        }
+
+        Release ReadVersion(Board target)
+        {
+            Reply path = tools.Adb(target.Prefix + "shell pm path " + Release.Id, 10);
+            if (path.Code != 0 || !Regex.IsMatch(path.Out, @"(?m)^package:.+\.apk\s*$")) return null;
+            Reply dump = tools.Adb(target.Prefix + "shell dumpsys package " + Release.Id, 12);
+            return dump.Code == 0 ? Release.FromDevice(dump.Out) : null;
+        }
+
+        static Outcome Changed()
+        { return new Outcome("连接已改变", "请确认目标安卓板并重新检测。不会改用其他设备。"); }
+
+        internal static Outcome Explain(Reply r)
+        {
+            if (r.Code == -1 || r.Has("offline") || r.Has("disconnect") || r.Has("closed") || r.Has("not found") || r.Has("no devices"))
+                return new Outcome("安装结果未确认", "连接中断或超时。请重新连接并核对板上版本，不要连续重复安装。");
+            if (r.Has("UPDATE_INCOMPATIBLE") || r.Has("signatures do not match") || r.Has("SHARED_USER_INCOMPATIBLE"))
+                return new Outcome("安卓系统拒绝覆盖", "安装包与板上应用的签名不兼容。原程序已保留，请选择同来源的安装包。");
+            if (r.Has("VERSION_DOWNGRADE")) return new Outcome("版本过低", "请改选相同或更高版本。未卸载板上的程序。");
+            if (r.Has("INSUFFICIENT_STORAGE")) return new Outcome("安卓板空间不足", "请检查安卓板剩余空间，腾出足够空间后重试。");
+            if (r.Has("USER_RESTRICTED") || r.Has("CANCELED")) return new Outcome("未获安装许可", "请检查安卓板的安装确认窗口及 USB 安装权限。");
+            if (r.Has("NO_MATCHING_ABIS") || r.Has("OLDER_SDK")) return new Outcome("安装包与安卓板不兼容", "请选择适用当前安卓版本和处理器的安装包。");
+            if (r.Has("PARSE_FAILED") || r.Has("INVALID_APK")) return new Outcome("安卓系统无法解析安装包", "请重新获取完整、有效的 SR71Radar 安装包。");
+            string tag = Regex.Match(r.All, @"\bINSTALL_[A-Z0-9_]+").Value;
+            return new Outcome("安装未成功", "请检查安卓板提示、数据线和安装包。" + (tag == "" ? "" : "  " + tag));
+        }
+
+        public Outcome Install(Board target, Selection selected, Action<string> phase)
+        {
+            if (selected == null) return new Outcome("未选择安装包", "请先选择 SR71Radar 文件。");
+            phase("正在核对 USB 连接");
+            if (!target.Same(Detect(false))) return Changed();
+            phase("正在传输并安装，请勿拔线");
+            var reply = tools.Install(target.Prefix, selected.Folder);
+            if (reply.Code != 0 || !Regex.IsMatch(reply.Out, @"(?m)^\s*Success\s*$") || reply.Has("Failure ["))
+                return Explain(reply);
+            phase("正在核对板上版本");
+            for (int attempt = 0; attempt < 3; ++attempt)
+            {
+                if (attempt != 0) System.Threading.Thread.Sleep(650);
+                Board check = Detect(true);
+                if (!target.Same(check)) break;
+                if (selected.Version.Same(check.Current))
+                    return new Outcome("安装成功", "已核对 SR71Radar " + check.Current.Display + "，可按需启动。", check);
+            }
+            return new Outcome("安装结果待核实", "安卓系统报告已安装，但未能核对目标设备和版本。请检查板上应用，暂不重复安装。");
+        }
+
+        public Outcome Start(Board installed)
+        {
+            if (installed == null || installed.Current == null) return Changed();
+            Board check = Detect(true);
+            if (!installed.Same(check) || !installed.Current.Same(check.Current)) return Changed();
+            var reply = tools.Adb(check.Prefix + "shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p " + Release.Id, 25);
+            if (reply.Code == 0 && Regex.IsMatch(reply.Out, @"(?im)^\s*Status:\s*ok\s*$") && !reply.Has("Error:"))
+                return new Outcome("启动成功", "安卓系统已响应启动请求，请在板上确认程序画面。", check);
+            return new Outcome("已安装，启动未确认", "请在安卓板上查看或打开 SR71Radar，无需重新安装。");
+        }
+    }
+}

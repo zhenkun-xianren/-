@@ -1,0 +1,127 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="SR71Radar  ·  安卓板下载助手" Width="756" Height="652" MinWidth="636" MinHeight="465"
+ WindowStartupLocation="CenterScreen" Background="#F1F5F8" FontFamily="Microsoft YaHei UI, Microsoft YaHei"
+ FontSize="14" Foreground="#162F43" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+ <Window.Resources>
+  <Style TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/></Style>
+  <Style x:Key="Sub" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+   <Setter Property="FontSize" Value="13"/><Setter Property="Foreground" Value="#51687C"/><Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
+  <Style TargetType="Button">
+   <Setter Property="MinWidth" Value="92"/><Setter Property="Height" Value="38"/>
+   <Setter Property="Background" Value="#EEF4F7"/><Setter Property="Foreground" Value="#214762"/>
+   <Setter Property="BorderBrush" Value="#D9E4EA"/><Setter Property="Padding" Value="15,0"/>
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Template"><Setter.Value>
+    <ControlTemplate TargetType="Button">
+     <Border x:Name="panel" Padding="{TemplateBinding Padding}" CornerRadius="7" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="panel" Property="Opacity" Value="0.83"/></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter TargetName="panel" Property="Opacity" Value="0.67"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="panel" Property="Background" Value="#E6EDF1"/><Setter TargetName="panel" Property="BorderBrush" Value="#E1E9EE"/><Setter Property="Foreground" Value="#637888"/><Setter Property="Cursor" Value="Arrow"/></Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="panel" Property="BorderBrush" Value="#2698F1"/><Setter TargetName="panel" Property="BorderThickness" Value="2"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value></Setter>
+  </Style>
+  <Style x:Key="Go" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Height" Value="46"/><Setter Property="MinWidth" Value="148"/><Setter Property="FontSize" Value="16"/>
+   <Setter Property="Background" Value="#007A68"/><Setter Property="BorderBrush" Value="#007A68"/><Setter Property="Foreground" Value="White"/>
+  </Style>
+  <Style x:Key="Card" TargetType="Border">
+   <Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#DCE5EC"/>
+   <Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="12"/><Setter Property="Padding" Value="21,18"/>
+   <Setter Property="Margin" Value="0,0,0,14"/>
+  </Style>
+ </Window.Resources>
+ <DockPanel Background="#F1F5F8">
+  <Border DockPanel.Dock="Top" Background="White" BorderBrush="#DFE7ED" BorderThickness="0,0,0,1" Padding="26,16">
+   <DockPanel>
+    <Border DockPanel.Dock="Left" Width="42" Height="42" CornerRadius="11" Background="#007A68" Margin="0,0,13,0">
+     <Path Stroke="White" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+       Data="M4,1 H20 Q22,1 22,3 V23 Q22,25 20,25 H4 Q2,25 2,23 V3 Q2,1 4,1 M12,6 V16 M7,11 L12,16 17,11 M9,21 H15"
+       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    </Border>
+    <Button x:Name="Help" DockPanel.Dock="Right" Content="连接帮助" Margin="8,0,0,0" ToolTip="查看数据线、驱动与 USB 调试说明"/>
+    <StackPanel Orientation="Horizontal">
+     <TextBlock Text="安卓板下载助手" FontWeight="Bold" FontSize="21"/>
+     <Rectangle Width="1" Fill="#D4DFE7" Height="20" Margin="16,0"/>
+     <TextBlock Text="SR71Radar" FontSize="16" FontFamily="Segoe UI" FontWeight="SemiBold" Foreground="#456177"/>
+    </StackPanel>
+   </DockPanel>
+  </Border>
+  <Border DockPanel.Dock="Bottom" Background="#F1F5F8" Padding="27,6,27,15">
+   <DockPanel>
+    <TextBlock DockPanel.Dock="Right" FontFamily="Segoe UI" Foreground="#5C7385" FontSize="12" Text="v1.0.0"/>
+    <TextBlock Style="{StaticResource Sub}" Text="仅用于 SR71Radar 电子围栏软件   ·   USB 数据线直连" FontSize="12"/>
+   </DockPanel>
+  </Border>
+  <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Padding="24,20,24,0">
+   <StackPanel>
+    <Border Style="{StaticResource Card}">
+     <StackPanel>
+      <DockPanel>
+       <Button x:Name="Retry" Content="重新检测" DockPanel.Dock="Right" Margin="14,0,0,0"/>
+       <Border DockPanel.Dock="Left" Background="#EAF2F9" CornerRadius="11" Width="46" Height="46" Margin="0,0,15,0">
+        <Path Stroke="#245679" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+         Data="M4,2 H18 V12 H4 Z M1,12 H21 V18 Q21,22 17,22 H5 Q1,22 1,18 Z M11,22 V27 M8,6 V8 M14,6 V8"
+         HorizontalAlignment="Center" VerticalAlignment="Center"/>
+       </Border>
+       <StackPanel>
+        <StackPanel Orientation="Horizontal">
+         <Ellipse x:Name="Dot" Fill="#BD7D20" Width="9" Height="9" Margin="0,0,8,0"/>
+         <TextBlock x:Name="Connection" FontSize="17" FontWeight="SemiBold" Text="正在检测 USB 连接"/>
+        </StackPanel>
+        <TextBlock x:Name="Hint" Text="正在准备安卓工具，请稍候…" Margin="0,6,0,0" Style="{StaticResource Sub}"/>
+       </StackPanel>
+      </DockPanel>
+      <Border x:Name="Guide" Visibility="Collapsed" Padding="14,11" Background="#F2F7FA" CornerRadius="7" Margin="0,14,0,0">
+       <TextBlock Style="{StaticResource Sub}" LineHeight="22" Text="① 用能传数据的 USB 线接入板子的调试口，确认板子已开机。&#10;② 在板上打开「设置 → 开发者选项 → USB 调试」。若没找到开发者选项，可在「关于设备」中连续点 7 次「版本号」。不同机型的菜单可能不同。&#10;③ 解锁板子，确认是自己的电脑后点「允许」。若仍未识别，请换线或检查厂商的 Windows USB 驱动。一次只接一台安卓设备。"/>
+      </Border>
+     </StackPanel>
+    </Border>
+    <Border Style="{StaticResource Card}">
+     <StackPanel>
+      <TextBlock Text="安装包" FontWeight="SemiBold" FontSize="17"/>
+      <DockPanel Margin="0,13,0,17">
+       <Button x:Name="Choose" DockPanel.Dock="Right" Content="选择 APK…" Foreground="#036956" Background="#E6F6F0" BorderBrush="#B7E4D7" Height="43" MinWidth="116" Margin="10,0,0,0"/>
+       <Border BorderBrush="#D9E3EA" BorderThickness="1" Background="#F8FAFC" CornerRadius="7" Padding="12,0">
+        <DockPanel>
+         <Path DockPanel.Dock="Left" Data="M 1,1 H10 L16,7 V20 H1 Z M10,1 V7 H16 M4,12 H12 M4,16 H10" Stroke="#5E788C" StrokeThickness="1.5" StrokeLineJoin="Round" Margin="0,0,10,0" VerticalAlignment="Center"/>
+         <TextBlock x:Name="Filename" Text="请手动选择 APK 文件" TextTrimming="CharacterEllipsis" Foreground="#5B7184"/>
+        </DockPanel>
+       </Border>
+      </DockPanel>
+      <Grid Margin="0,0,0,1">
+       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="56"/><ColumnDefinition/></Grid.ColumnDefinitions>
+       <StackPanel>
+        <TextBlock Style="{StaticResource Sub}" Text="板上版本"/>
+        <TextBlock x:Name="Installed" Margin="0,4,0,0" FontWeight="SemiBold" FontSize="18" Text="—" TextTrimming="CharacterEllipsis"/>
+       </StackPanel>
+       <Path Grid.Column="1" Stroke="#87A1B3" StrokeThickness="1.8" Data="M1,7 H24 M18,1 L24,7 18,13" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+       <StackPanel Grid.Column="2">
+        <TextBlock x:Name="TargetCaption" Style="{StaticResource Sub}" Text="待安装版本"/>
+        <TextBlock x:Name="Target" Margin="0,4,0,0" FontWeight="SemiBold" Foreground="#007A68" FontSize="18" Text="—" TextTrimming="CharacterEllipsis"/>
+       </StackPanel>
+      </Grid>
+     </StackPanel>
+    </Border>
+    <Border Style="{StaticResource Card}" Margin="0,0,0,10">
+     <StackPanel>
+      <TextBlock x:Name="Status" FontSize="17" FontWeight="SemiBold" Text="等待连接" TextWrapping="Wrap"/>
+      <TextBlock x:Name="Detail" Style="{StaticResource Sub}" Margin="0,6,0,0" Text="检测到安卓板并选好安装包后，即可下载。"/>
+      <ProgressBar x:Name="Progress" Height="5" Background="#E7EEF3" Foreground="#00856F" BorderThickness="0" Margin="0,15,0,16" Maximum="100"/>
+      <DockPanel LastChildFill="False">
+       <Button x:Name="Start" Style="{StaticResource Go}" DockPanel.Dock="Right" Content="启动程序" Visibility="Collapsed" Background="#155A94" BorderBrush="#155A94"/>
+       <Button x:Name="Install" Style="{StaticResource Go}" DockPanel.Dock="Right" Content="一键下载" IsEnabled="False"/>
+       <TextBlock x:Name="Note" DockPanel.Dock="Left" Style="{StaticResource Sub}" Text="安装期间请保持 USB 连接"/>
+      </DockPanel>
+     </StackPanel>
+    </Border>
+   </StackPanel>
+  </ScrollViewer>
+ </DockPanel>
+</Window>

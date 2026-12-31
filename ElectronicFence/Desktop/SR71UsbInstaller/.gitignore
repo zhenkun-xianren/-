@@ -1,0 +1,8 @@
+/work/
+/*.exe
+/*.zip
+/*.png
+/*.apk*
+*.dll
+*.pdb
+*.log
