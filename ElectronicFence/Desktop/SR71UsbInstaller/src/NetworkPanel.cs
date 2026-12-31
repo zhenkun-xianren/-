@@ -96,9 +96,9 @@ namespace RadarUsb
             ReadyMessage();
         }
 
-        void SetMode(bool wifi,bool lan=false)
+        void SetMode(bool wifi,bool lan=false,bool afterPair=false)
         {
-            if(busy || tools==null) return;
+            if((busy && !afterPair) || tools==null) return;
             ++epoch;
             ClearFile();
             verified=null; showResult=false; bound=false;
@@ -127,7 +127,7 @@ namespace RadarUsb
                 if(View.Top+View.Height>bottom) View.Top=Math.Max(SystemParameters.WorkArea.Top,bottom-View.Height);
             }
             Get<ScrollViewer>("Scroll").ScrollToHome();
-            Poll(true);
+            if(!afterPair) Poll(true);
         }
 
         void ResetForm(bool showManual,bool pair=false)
@@ -263,18 +263,23 @@ namespace RadarUsb
             Tip(tip);
         }
 
-        async void LinkWifi()
+        async void LinkWifi(bool quick=false)
         {
-            if(busy || !wirelessMode || board.Ready || !connect.IsEnabled) return;
-            var expected=candidate;
-            string input=manual ? address.Text : expected.Address;
-            string restriction=pairedIp;
-            string code=pin.Password;
-            pin.Clear();
-            bool pair=pairing;
-            Unbind();
+            if(busy || quick!=quickOpen) return;
+            if(quick ? (!quickConnect.IsEnabled || quickTarget==null) :
+                (!wirelessMode || board.Ready || !connect.IsEnabled)) return;
+            var selectedNetwork=quick ? quickWireless : network;
+            var expected=quick ? quickTarget : candidate;
+            string input=!quick && manual ? address.Text : expected.Address;
+            string restriction=quick ? "" : pairedIp;
+            var field=quick ? quickPin : pin;
+            string code=field.Password;
+            field.Clear();
+            bool pair=quick || pairing;
+            if(!quick) Unbind();
             Working(pair?"正在与安卓板配对":"正在连接安卓板");
-            Tip(pair?"请勿关闭配对弹窗。":"正在核对无线连接，请稍候…");
+            if(quick) QuickMessage("正在配对，请保持安卓板的配对弹窗打开。");
+            else Tip(pair?"请勿关闭配对弹窗。":"正在核对无线连接，请稍候…");
             try
             {
                 bool paired=false;
@@ -283,9 +288,9 @@ namespace RadarUsb
                 var result=await Task.Run(()=>{
                     lock(wire)
                     {
-                        var target=network.Open(input,pair,code,out info,out paired,expected,restriction);
+                        var target=selectedNetwork.Open(input,pair,code,out info,out paired,expected,restriction);
                         if(target==null) return null;
-                        request=new Bridge(tools,network,target);
+                        request=new Bridge(tools,selectedNetwork,target);
                         Board found=null;
                         for(int i=0;i<4;++i)
                         {
@@ -296,6 +301,16 @@ namespace RadarUsb
                         return found;
                     }
                 });
+                if(quick)
+                {
+                    if(!paired)
+                    {
+                        QuickMessage(info,true);
+                        return;
+                    }
+                    CloseQuickPair(false);
+                    SetMode(true,quickShared,true);
+                }
                 if(paired && result==null)
                 {
                     ResetForm(false);
@@ -319,12 +334,14 @@ namespace RadarUsb
             }
             catch(Exception)
             {
-                Tip("未能完成无线连接。请检查网络和屏幕上的无线调试，然后重试。",true);
+                if(quickOpen) QuickMessage("配对未完成。请确认安卓板上的弹窗仍然打开，再重试。",true);
+                else Tip("未能完成无线连接。请检查网络和屏幕上的无线调试，然后重试。",true);
             }
             finally
             {
                 code=null;
                 Complete();
+                if(quickOpen) quickPin.Focus();
             }
         }
     }

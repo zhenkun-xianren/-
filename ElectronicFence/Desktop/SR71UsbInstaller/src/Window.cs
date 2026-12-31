@@ -46,6 +46,7 @@ namespace RadarUsb
             progress = Get<ProgressBar>("Progress");
             readNetworks=networkReader??WifiNetwork.Active;
             SetupNetworkControls();
+            SetupQuickPair();
             SetupRotation();
             Get<Button>("Help").Click += (s,e) => {
                 var help = Get<Border>(wirelessMode?"WifiGuide":"Guide");
@@ -75,6 +76,7 @@ namespace RadarUsb
                 if (busy) { e.Cancel = true; Label("Note").Text = "请等待当前操作结束后关闭"; return; }
                 closed = true;
                 Get<PasswordBox>("Pin").Clear();
+                quickPin.Clear();
                 timer.Stop();
                 if (selected != null) selected.Dispose();
             };
@@ -93,6 +95,7 @@ namespace RadarUsb
             retry.IsEnabled = !busy;
             Label("Note").Text = canStart ? "确认现场条件后再启动" : wirelessMode ? "安装期间请保持网络连接" : "安装期间请保持 USB 连接";
             NetworkButtons();
+            QuickButtons();
             RotationButtons();
         }
 
@@ -203,6 +206,20 @@ namespace RadarUsb
             var active = bridge;
             try
             {
+                if(quickOpen)
+                {
+                    var discovery=quickWireless;
+                    try
+                    {
+                        var result=await Task.Run(()=>{lock(wire)return discovery.Discover();});
+                        if(!closed && stamp==epoch) ShowQuickDiscovery(result);
+                    }
+                    catch(Exception)
+                    {
+                        if(!closed && stamp==epoch) ShowQuickDiscovery(null);
+                    }
+                    return;
+                }
                 if (wirelessMode && !bound)
                 {
                     if(manual) return;

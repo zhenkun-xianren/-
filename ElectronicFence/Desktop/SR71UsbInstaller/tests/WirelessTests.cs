@@ -210,8 +210,94 @@ namespace RadarUsb
             Check(wifi.Discover().Suggested("")==null,"no guessed port when active screen cannot report one");
         }
 
+        static void QuickPairUi(string sample)
+        {
+            var fake=new FakeWifi{Shared=true,Services=""};
+            var ui=new Panel(()=>fake,fake.Nets);
+            var w=ui.View;
+            w.Opacity=0;w.ShowActivated=false;w.ShowInTaskbar=false;
+            Func<string,Button> button=name=>(Button)w.FindName(name);
+            Func<string,string> label=name=>((TextBlock)w.FindName(name)).Text;
+            Action<string> click=name=>button(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var secret=(PasswordBox)w.FindName("QuickPin");
+            var entry=button("PairByCode");
+            var submit=button("QuickConnect");
+            var address=(TextBox)w.FindName("Address");
+            w.Show();
+            Wait(()=>entry.IsEnabled);
+            Check(entry.IsVisible && !secret.IsVisible,"fixed pairing button is visible from USB startup");
+            click("PairByCode");
+            Wait(()=>secret.IsVisible && label("QuickStatus").Contains("保持两端"));
+            Check(!address.IsVisible && !submit.IsEnabled && label("PairNetwork").Contains("手机热点"),
+                "code-only dialog opens immediately without an address or a discovered device");
+            Snap(w,"quick-wait",644,451);
+            secret.Password=new string('1',6);
+            Check(!submit.IsEnabled && fake.Pairs==0,"never submit while waiting for a unique pairing address");
+            fake.Services=FakeWifi.Both;
+            Wait(()=>submit.IsEnabled);
+            Check(fake.Pairs==0 && secret.Password.Length==6,"arrival of a unique screen keeps early input without auto-send");
+            fake.Services+=FakeWifi.SecondPair;
+            Wait(()=>label("QuickStatus").Contains("多台"));
+            Check(!submit.IsEnabled && secret.Password.Length==0 && fake.Pairs==0,"multiple pairing dialogs clear previous code");
+            fake.Services=FakeWifi.Both;
+            Wait(()=>label("QuickStatus").Contains("找到一台"));
+            secret.Password=new string('2',6);
+            fake.Services=FakeWifi.Both.Replace(FakeWifi.Key,"different");
+            click("QuickConnect");
+            Wait(()=>secret.IsEnabled && secret.Password.Length==0);
+            Check(fake.Pairs==0 && secret.IsVisible,"recheck the screen identity before sending the code");
+            click("QuickCancel");
+            Check(!secret.IsVisible && button("UsbMode").IsEnabled && !button("Settings").IsVisible,"cancel returns to USB without switching");
+            fake.Services=FakeWifi.Both;
+            click("LanMode");
+            Wait(()=>((PasswordBox)w.FindName("Pin")).IsVisible);
+            click("PairByCode");
+            Wait(()=>label("QuickStatus").Contains("找到一台"));
+            Snap(w,"quick-entry",754,793);
+            secret.Password=new string('1',5);
+            Check(!submit.IsEnabled,"five digits cannot pair");
+            fake.PairOK=false;
+            secret.Password=new string('1',6);
+            click("QuickConnect");
+            Wait(()=>fake.Pairs==1 && secret.IsEnabled);
+            Check(secret.Password.Length==0 && !submit.IsEnabled && label("QuickStatus").Contains("未成功"),"rejected code clears and permits retry");
+            fake.PairOK=true;
+            secret.Password=new string('2',6);
+            Check(submit.IsEnabled && label("QuickStatus").Contains("已输入"),"new code clears the previous failure message");
+            Snap(w,"quick-filled",754,793);
+            click("QuickConnect");click("QuickConnect");
+            Wait(()=>!secret.IsVisible && label("Connection").Contains("无线已连接") && button("Choose").IsEnabled);
+            Check(fake.Pairs==2 && fake.Connections==0 && !address.IsVisible && secret.Password.Length==0,
+                "one confirmed click uses the named wireless transport with no IP connect");
+            ui.SelectFile(sample);
+            Wait(()=>button("Install").IsEnabled);
+            var previous=label("Filename");
+            fake.Services=FakeWifi.ConnectLine;
+            click("PairByCode");
+            Wait(()=>secret.IsVisible && label("QuickStatus").Contains("保持两端"));
+            Check(!submit.IsEnabled,"an existing authorized connection is not a pairing endpoint");
+            secret.Password=new string('0',6);
+            click("QuickCancel");
+            Wait(()=>button("Install").IsEnabled);
+            Check(label("Filename")==previous && label("Connection").Contains("无线已连接") && secret.Password.Length==0,
+                "cancel preserves active connection and selected package");
+            fake.Shared=false; fake.Services=FakeWifi.Both;
+            click("WifiMode");
+            click("PairByCode");
+            Wait(()=>secret.IsVisible && label("QuickStatus").Contains("找到一台"));
+            Check(label("PairNetwork")=="电脑热点" && !address.IsVisible,"computer hotspot uses its own network");
+            fake.Services="";
+            secret.Password=new string('1',6);
+            Wait(()=>!submit.IsEnabled && secret.Password.Length==0);
+            Check(fake.Pairs==2 && fake.Installs==0 && fake.Starts==0 && fake.Writes==0,
+                "closing the board pairing dialog invalidates the code without other actions");
+            click("QuickCancel");
+            w.Close();
+        }
+
         static void WirelessUi(string sample)
         {
+            QuickPairUi(sample);
             var fake=new FakeWifi{Services="",ListedDevices=""};
             var ui=new Panel(()=>fake,fake.Nets);
             var w=ui.View;

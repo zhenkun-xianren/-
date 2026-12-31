@@ -110,7 +110,18 @@ static class ReleaseSmoke
             {
                 Capture(body,"release");
             }
-            passed=loaded && idle && status!="连接检测未完成" && panel!=null;
+            var pairingButton=(Button)window.FindName("PairByCode");
+            var quickCode=(PasswordBox)window.FindName("QuickPin");
+            bool popup=pairingButton.IsEnabled && pairingButton.IsVisible;
+            pairingButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.UpdateLayout();
+            popup=popup && quickCode.IsVisible && quickCode.IsEnabled && quickCode.MaxLength==6
+                && !((TextBox)window.FindName("Address")).IsVisible && !((Button)window.FindName("QuickConnect")).IsEnabled;
+            Capture(body,"quick-launch");
+            ((Button)window.FindName("QuickCancel")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            popup=popup && !quickCode.IsVisible;
+            Console.WriteLine("Fixed code-only pairing popup and cancellation: "+popup);
+            passed=loaded && idle && status!="连接检测未完成" && panel!=null && popup;
             if(passed)
             {
                 wifi=true;switched=clock.Elapsed;
