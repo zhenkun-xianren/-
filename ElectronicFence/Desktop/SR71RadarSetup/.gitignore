@@ -1,0 +1,10 @@
+/work/
+/src/vendor.zip
+/发给现场/
+*.exe
+*.pdb
+*.dll
+*.sys
+*.cat
+*.zip
+*.rar

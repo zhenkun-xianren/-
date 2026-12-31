@@ -1,0 +1,126 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="SR71  雷达配置助手" WindowStartupLocation="CenterScreen" Width="966" Height="708" MinWidth="760" MinHeight="550"
+    FontFamily="Microsoft YaHei UI" FontSize="14" Foreground="#152E3B" Background="#F1F5F7" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#D1DDE1"/>
+      <Setter Property="Foreground" Value="#254954"/><Setter Property="FontWeight" Value="DemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Padding" Value="14,6"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="Fill" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+        </Border><ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Fill" Property="Opacity" Value="0.83"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Fill" Property="BorderBrush" Value="#2A80DA"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="Fill" Property="Opacity" Value="0.62"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Fill" Property="Opacity" Value="0.48"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="choice" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="#234451"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="Tile" BorderThickness="1.5" BorderBrush="#D9E3E6" CornerRadius="10" Background="#FCFDFD">
+          <Grid><ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Left" Margin="16,0,0,0"/>
+            <Border x:Name="Dot" Width="18" Height="18" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0" CornerRadius="9" Background="White" BorderThickness="1" BorderBrush="#BECFD4">
+              <Path x:Name="Tick" Data="M 0,4 L 3,7 L 9,0" HorizontalAlignment="Center" VerticalAlignment="Center" StrokeThickness="1.7" Stroke="White" Visibility="Collapsed"/>
+            </Border>
+          </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="#F1FAF8"/><Setter TargetName="Tile" Property="BorderBrush" Value="#74B8AF"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="Tile" Property="Background" Value="#E7F7F3"/><Setter TargetName="Tile" Property="BorderBrush" Value="#008477"/><Setter TargetName="Dot" Property="Background" Value="#008477"/><Setter TargetName="Dot" Property="BorderBrush" Value="#008477"/><Setter TargetName="Tick" Property="Visibility" Value="Visible"/><Setter Property="Foreground" Value="#00685E"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="#2A80DA"/></Trigger>
+          <MultiTrigger><MultiTrigger.Conditions><Condition Property="IsEnabled" Value="False"/><Condition Property="IsChecked" Value="False"/></MultiTrigger.Conditions><Setter TargetName="Tile" Property="Opacity" Value="0.45"/></MultiTrigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="muted" TargetType="TextBlock"><Setter Property="Foreground" Value="#536D7B"/><Setter Property="FontSize" Value="13"/></Style>
+    <Style x:Key="cap" TargetType="TextBlock"><Setter Property="FontWeight" Value="DemiBold"/><Setter Property="FontSize" Value="18"/></Style>
+    <Style x:Key="row" TargetType="StackPanel"><Setter Property="Margin" Value="0,0,0,19"/></Style>
+  </Window.Resources>
+  <Viewbox Stretch="Uniform"><Grid x:Name="Surface" Width="950" Height="666" Background="#F1F5F7">
+    <Grid.RowDefinitions><RowDefinition Height="78"/><RowDefinition Height="*"/><RowDefinition Height="54"/></Grid.RowDefinitions>
+    <Border Background="White" BorderBrush="#DAE5E8" BorderThickness="0,0,0,1" Padding="30,0"><Grid>
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <Border Width="43" Height="43" CornerRadius="12" Background="#076F68">
+          <Canvas Width="36" Height="36">
+            <Ellipse Width="28" Height="28" Canvas.Left="4" Canvas.Top="4" Stroke="#8FD3C8" StrokeThickness="1.25"/>
+            <Ellipse Width="16" Height="16" Canvas.Left="10" Canvas.Top="10" Stroke="#94DAD0" StrokeThickness="1"/>
+            <Path Fill="#87F7DB" Data="M18 18 L18 4 A14 14 0 0 1 30 11Z" Opacity="0.5"/>
+            <Path Data="M18 18 L30 10" Stroke="White" StrokeThickness="1.5"/>
+            <Ellipse Canvas.Left="15.5" Canvas.Top="15.5" Width="5" Height="5" Fill="White"/>
+            <Ellipse Canvas.Left="9" Canvas.Top="20" Width="4" Height="4" Fill="#B6FFAF"/>
+          </Canvas>
+        </Border>
+        <TextBlock VerticalAlignment="Center" FontWeight="Bold" Margin="14,0,0,0" FontSize="22">SR71 雷达配置助手</TextBlock>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+        <TextBlock Foreground="#466473" VerticalAlignment="Center" Text="CAN   500 kbit/s"/>
+        <Border Width="1" Height="17" Margin="18,0" Background="#D2DFE4"/>
+        <TextBlock Foreground="#466473" VerticalAlignment="Center" Text="输出模式   Object"/>
+      </StackPanel>
+    </Grid></Border>
+    <Grid Grid.Row="1" Margin="28,23,28,0">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="296"/><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <Border Background="#143640" CornerRadius="16" ClipToBounds="True">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="122"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <Canvas IsHitTestVisible="False" ClipToBounds="True" Margin="6">
+            <Ellipse Canvas.Left="161" Canvas.Top="-38" Width="185" Height="185" Stroke="#26505A" StrokeThickness="1"/>
+            <Ellipse Canvas.Left="184" Canvas.Top="-15" Width="139" Height="139" Stroke="#26505A" StrokeThickness="1"/>
+            <Ellipse Canvas.Left="207" Canvas.Top="8" Width="93" Height="93" Stroke="#326069" StrokeThickness="1"/>
+            <Ellipse Canvas.Left="230" Canvas.Top="31" Width="47" Height="47" Stroke="#376C72"/>
+            <Path Fill="#215753" Opacity="0.78" Data="M254,55 L166,27 A92,92 0 0 1 200,-20Z"/>
+            <Path Data="M254,55 L176,4" Stroke="#4AC5AA" StrokeThickness="1.5"/>
+            <Ellipse Canvas.Left="249" Canvas.Top="50" Width="9" Height="9" Fill="#5AE2B5"/>
+            <Ellipse Canvas.Left="202" Canvas.Top="36" Width="6" Height="6" Fill="#68D8C1"/>
+          </Canvas>
+          <StackPanel Margin="24,24,0,0">
+            <TextBlock Foreground="#8ED3C9" FontSize="13" FontWeight="DemiBold">01    设备连接</TextBlock>
+            <TextBlock x:Name="ConnectTitle" Foreground="White" FontSize="23" FontWeight="DemiBold" Margin="0,12,0,0">正在检测</TextBlock>
+          </StackPanel>
+          <StackPanel Grid.Row="1" Margin="24,0">
+            <Border Height="1" Background="#31545E" Margin="0,0,0,22"/>
+            <Grid x:Name="StatusGrid" Height="231"/>
+            <Border Background="#224650" Padding="15,14" CornerRadius="9" Height="100">
+              <StackPanel><TextBlock Foreground="#B7D6D9" FontSize="13">当前雷达参数</TextBlock>
+                <TextBlock x:Name="Reading" Margin="0,8,0,0" Foreground="White" FontSize="14" TextWrapping="Wrap" Text="等待连接"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+      </Border>
+      <Border Grid.Column="2" BorderBrush="#DFE8EB" BorderThickness="1" Background="White" CornerRadius="16" Padding="26,21,26,23">
+        <Grid><Grid.RowDefinitions>
+          <RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition Height="159"/>
+          <RowDefinition Height="17"/><RowDefinition Height="*"/><RowDefinition Height="18"/><RowDefinition Height="49"/>
+        </Grid.RowDefinitions>
+        <StackPanel Orientation="Horizontal"><TextBlock Foreground="#08766C" FontSize="15" FontWeight="Bold" Margin="0,4,10,0">02</TextBlock>
+         <TextBlock Style="{StaticResource cap}" FontSize="21">选择安装方向</TextBlock>
+        </StackPanel>
+        <TextBlock Grid.Row="1" Style="{StaticResource muted}" Text="按这台雷达的实际安装位置选择，编号会自动匹配。"/>
+        <Grid x:Name="Directions" Grid.Row="2"/>
+        <Border x:Name="Note" Grid.Row="4" CornerRadius="10" Background="#EEF5FA" Padding="17,13">
+          <Grid><Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition Height="*"/><RowDefinition Height="5"/></Grid.RowDefinitions>
+            <TextBlock x:Name="Heading" FontWeight="DemiBold" FontSize="17" Text="正在检查设备"/>
+            <TextBlock Grid.Row="1" TextWrapping="Wrap" x:Name="Hint" FontSize="14" LineHeight="22" Foreground="#335667"/>
+            <ProgressBar Grid.Row="2" Height="4" BorderThickness="0" x:Name="Busy" IsIndeterminate="True" Visibility="Collapsed" Foreground="#0C8D7E" Background="#D6E9E8"/>
+          </Grid>
+        </Border>
+        <Grid Grid.Row="6"><Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+          <Button x:Name="Retry" Content="重新检测" FontSize="15"/>
+          <Button x:Name="Action" Grid.Column="2" FontSize="16" Background="#00786B" BorderBrush="#00786B" Foreground="White" Content="一键配置"/>
+        </Grid>
+        </Grid>
+      </Border>
+    </Grid>
+    <Grid Grid.Row="2" Margin="31,0">
+      <TextBlock VerticalAlignment="Center" Foreground="#4A6572" FontSize="13" Text="断电后接线  ·  每次只接一台已独立供电的 SR71 雷达  ·  请勿接入运行中的整车总线"/>
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+        <Button x:Name="Help" Background="Transparent" BorderBrush="Transparent" Padding="6,5" FontSize="13" Foreground="#006F63" Content="接线与操作帮助"/>
+        <TextBlock VerticalAlignment="Center" Margin="12,0,0,0" Foreground="#587682" FontSize="12" Text="v1.0.0"/>
+      </StackPanel>
+    </Grid>
+  </Grid></Viewbox>
+</Window>

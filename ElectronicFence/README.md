@@ -4,7 +4,8 @@
 
 | 目标平台 | Git 分支 | 源码目录 |
 | --- | --- | --- |
-| Windows 上位机 | 电子围栏-上位机 | ElectronicFence/Desktop/ |
+| Windows 热点转发器 | 电子围栏-上位机 | [ElectronicFence/Desktop/](Desktop/) |
+| SR71 雷达配置助手 | 电子围栏-上位机 | [ElectronicFence/Desktop/SR71RadarSetup/](Desktop/SR71RadarSetup/) |
 | 手机 | 电子围栏-手机 | ElectronicFence/Mobile/ |
 | 安卓工业板 | 电子围栏-安卓板 | ElectronicFence/AndroidBoard/ |
 

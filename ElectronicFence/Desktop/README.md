@@ -1,5 +1,7 @@
 # 围栏雷达 · Windows 热点转发器
 
+若要逐台配置雷达编号、Object 输出模式及复验掉电保存，请使用独立的 [SR71 雷达配置助手](SR71RadarSetup/)。本页介绍的是热点转发器。
+
 在本目录执行 `Build.cmd`，使用 Windows .NET Framework 4.8 自带的 C# 编译器，生成 `bin\RadarBridge.exe` 和 `bin\LinkTest.exe`。转发器为 x86，默认开启手机热点自动连接并启动模拟数据。模拟无需雷达、摄像头或厂商库。
 
 ## 手机热点自动连接
