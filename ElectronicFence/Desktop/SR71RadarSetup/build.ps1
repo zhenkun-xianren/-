@@ -1,5 +1,6 @@
-param([switch]$Test, [string]$VendorDir)
+param([switch]$Test, [string]$VendorDir, [string]$MakeNsis)
 $ErrorActionPreference = 'Stop'
+if ($MakeNsis) { $MakeNsis=(Resolve-Path -LiteralPath $MakeNsis).Path }
 if ($VendorDir) { $VendorDir=(Resolve-Path -LiteralPath $VendorDir).Path }
 Set-Location -LiteralPath $PSScriptRoot
 $framework = "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319"
@@ -42,8 +43,26 @@ if ($Test) {
  $flags+=@('/define:TEST','/main:SR71.Tests','/out:work\Tests.exe','/target:exe')
  $source+=(Get-Item -LiteralPath tests\Tests.cs).FullName
 } else {
- $flags+='/out:SR71-RadarSetup.exe'
+ $flags+='/out:work\SR71-Wizard.exe'
 }
 & "$framework\csc.exe" @flags @source
 if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
-if ($Test) { & '.\work\Tests.exe'; if ($LASTEXITCODE -ne 0) { throw 'Tests failed' } }
+if ($Test) {
+ & '.\work\Tests.exe'
+ if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
+ if ($MakeNsis) {
+  foreach ($release in 0,528039,528040,533320) {
+   & $MakeNsis /V2 "/DTEST_RELEASE=$release" 'src\Preflight.nsi'
+   if ($LASTEXITCODE -ne 0) { throw 'Preflight test build failed' }
+   $testProcess=Start-Process -FilePath "$PSScriptRoot\work\PreflightTest.exe" -WindowStyle Hidden -PassThru -Wait
+   $expected=if ($release -lt 528040) { 10 } else { 0 }
+   if ($testProcess.ExitCode -ne $expected) { throw "Unexpected preflight result for $release" }
+   Write-Output "Preflight Release=$release OK"
+  }
+ }
+} elseif ($MakeNsis) {
+ & $MakeNsis /V2 'src\Preflight.nsi'
+ if ($LASTEXITCODE -ne 0) { throw 'Portable launcher build failed' }
+} else {
+ Write-Warning 'Built work\SR71-Wizard.exe only. To package the single-file EXE with startup checks, pass -MakeNsis <path to makensis.exe>.'
+}

@@ -15,7 +15,7 @@ using System.Runtime.InteropServices;
 
 [assembly: AssemblyTitle("SR71 雷达配置助手")]
 [assembly: AssemblyProduct("SR71 雷达配置助手")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 namespace SR71 {
     static class App {
         [DllImport("kernel32.dll",CharSet=CharSet.Unicode)] static extern bool SetDllDirectory(string path);
@@ -38,7 +38,7 @@ namespace SR71 {
             }
         }
     }
-    enum Stage { Find,Missing,Driver,Online,Stopped,Guard,Detecting,Choose,Pre,Write,Off,On,Confirm,Done,Fault }
+    enum Stage { Find,Missing,Driver,Online,Reboot,Stopped,Guard,Detecting,Choose,Pre,Write,Off,On,Confirm,Done,Fault }
     sealed class PanelUi {
         internal readonly Window Win;
         readonly Button primary,secondary;
@@ -55,6 +55,7 @@ namespace SR71 {
         bool started,closed,installTried;
         Stage phase;
         Box box;
+        Prerequisites checks;
         Radar current;
         CancellationTokenSource cancel;
         IBus bus;
@@ -112,7 +113,7 @@ namespace SR71 {
         }
         void DrawControls(){
             var g=Get<Grid>("StatusGrid");
-            string[] labels={"USB-CAN 盒子","设备驱动","SR71 雷达"};
+            string[] labels={"USB-CAN 盒子","驱动服务","SR71 雷达"};
             for(int i=0;i<3;i++){
                 g.RowDefinitions.Add(new RowDefinition());
                 marks[i]=new Ellipse{Width=10,Height=10,VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,7,0,0)};
@@ -141,6 +142,33 @@ namespace SR71 {
             marks[i].Fill=ColorOf(new[]{"#74939C","#51DBAD","#FFC573","#8DCBFA"}[kind]);
             values[i].Foreground=ColorOf(new[]{"#B3CDD2","#AFF2D9","#FFDAA5","#C6E5FA"}[kind]);values[i].Text=text;
         }
+        void Status(string name,string value,string color) {
+            var label=Get<TextBlock>(name);
+            label.Text=value;label.Foreground=ColorOf(color);
+        }
+        void ShowEnvironment(bool installing) {
+            const string ok="#006E58",wait="#296489",bad="#AB4806";
+            bool pending=checks==null;
+            bool net=!pending && checks.NetReady,lib=!pending && checks.LibraryReady(box);
+            bool reboot=phase==Stage.Reboot;
+            bool unknown=box==null && (phase==Stage.Stopped || phase==Stage.Fault);
+            bool ready=box!=null && box.Ready && !reboot;
+            bool warning=!pending && (!net || !lib || unknown || (box!=null && !ready && !installing));
+            bool all=net && lib && ready;
+            string summary=pending?"正在检查":!net?"检查 .NET":!lib?"通信库异常":
+                installing?"正在安装":reboot?"需要重启":unknown?"检查未完成":box==null?"等待接入":ready?"环境已就绪":box.Error==28?"缺少驱动":"检查驱动";
+            string color=warning?bad:all?ok:wait;
+            Status("EnvSummary",summary,color);
+            var glyph=Get<System.Windows.Shapes.Path>("EnvGlyph");
+            glyph.Stroke=ColorOf(color);
+            glyph.Data=Geometry.Parse(warning?"M 0,0 L 0,9 M 0,14 L 0,15":all?"M 0,8 L 6,14 L 17,2":
+                "M 9,0 A 9,9 0 1 1 8.99,0 M 9,4 L 9,9 L 13,11");
+            Get<Border>("EnvBadge").Background=ColorOf(warning?"#FFF0DB":all?"#D9F5EB":"#E5EFF8");
+            Status("NetStatus",pending?"检查中…":checks.NetText,pending?wait:net?ok:bad);
+            Status("LibraryStatus",pending?"检查中…":checks.LibraryText(box),pending?wait:lib?ok:bad);
+            Status("DriverStatus",pending?"检查中…":reboot?"需重启电脑":unknown?"无法确认":Prerequisites.DriverText(box,installing),
+                reboot||unknown?bad:box==null||installing?wait:ready?ok:bad);
+        }
         string Selected {get{return goal==0?"":names[goal-1]+"雷达";}}
         void Show(Stage s,string issue) {
             phase=s;
@@ -148,21 +176,25 @@ namespace SR71 {
             bool has=box!=null,driver=has && box.Ready;
             bool waiting=s==Stage.Find||s==Stage.Detecting||s==Stage.Pre||s==Stage.Write||s==Stage.Off||s==Stage.On;
             Get<Button>("Help").IsEnabled=!waiting;
-            bool failed=s==Stage.Stopped||s==Stage.Fault;
+            bool failed=s==Stage.Stopped||s==Stage.Fault||s==Stage.Reboot;
             bool install=s==Stage.Driver||s==Stage.Online;
+            bool installing=s==Stage.Find && installTried && has;
+            ShowEnvironment(installing);
             bool successful=s==Stage.Done;
-            title.Text=successful?"复验通过":failed?"请检查连接":!has?"等待接入":!driver?"驱动待安装":s==Stage.Off||s==Stage.On?"等待复验":current!=null?"设备已连接":"盒子已就绪";
+            title.Text=successful?"复验通过":failed?"请检查提示":!has?"等待接入":installing?"正在安装驱动":!driver?"驱动待安装":s==Stage.Off||s==Stage.On?"等待复验":current!=null?"设备已连接":"盒子已就绪";
             Lamp(0,has?1:0,has?box.Title:"未识别到支持的设备");
-            Lamp(1,driver?1:has?2:0,driver?"驱动已就绪":install?"需要安装":has?"请检查驱动":"等待盒子连接");
+            if(s==Stage.Reboot)Lamp(1,2,"等待电脑重启");
+            else Lamp(1,driver?1:installing?3:has?2:0,driver?box.Service+" · 已启动":installing?"正在安装…":install?"尚未就绪":has?"请检查驱动":"等待盒子连接");
             Lamp(2,failed?2:s==Stage.On?3:current!=null?1:s==Stage.Detecting?3:0,failed?"检测已停止":s==Stage.On?"等待重新上电":s==Stage.Off?"等待断电":current!=null?"CAN"+(current.Port+1)+"   ·   固件 "+current.Version:s==Stage.Detecting?"正在读取状态…":"待检测");
             reading.Text=current==null?"—":s==Stage.On?"等待重新读取…":current.Label;
             string action="等待设备连接",head="",body="";
             bool allow=false;
             switch(s){
-                case Stage.Find: head="正在检查 USB 连接";body="请将 USB-CAN 盒子插入电脑。";break;
+                case Stage.Find: head="正在检查运行环境";body="请将 USB-CAN 盒子插入电脑。";break;
                 case Stage.Missing:head="请插入 USB-CAN 盒子";body="接入后会自动检测。若已插入仍无反应，请换一个 USB 口，或检查盒子型号是否支持。";break;
                 case Stage.Driver: head="需要安装设备驱动";body="请确认插入的是 "+box.Title+" 对应的 CAN 盒子。点下方按钮安装随包驱动，Windows 询问时选择“是”。";action="安装驱动";allow=true;break;
                 case Stage.Online:head="本地驱动未就绪";body=issue??"请先确认网络已连接。将从 Windows 更新查找匹配此盒子的驱动，也可重新检测。";action="联网查找并安装驱动";allow=true;break;
+                case Stage.Reboot:head="驱动需要重启电脑";body="请保存工作并手动重启电脑，再打开配置助手检查驱动。";action="关闭助手";allow=true;break;
                 case Stage.Guard: head="请确认只接了一台雷达";body="请将一台 SR71 单独接到盒子上并供电。相同编号的雷达可能无法区分，确认只有一台后再继续。";action="已确认单台，检测雷达";allow=true;break;
                 case Stage.Detecting:head="正在读取雷达";body="正在核对雷达编号、输出模式和通信通道。请保持供电。";action="检测中…";break;
                 case Stage.Choose:
@@ -179,10 +211,10 @@ namespace SR71 {
                 case Stage.On:head="请给同一台雷达重新上电";body="保持 USB 盒子连接，给原雷达供电。将自动读取新参数，请勿换雷达。";action="等待雷达回复…";break;
                 case Stage.Confirm:head="读回参数一致，请确认断电操作";body="请确认刚才实际断开并恢复了这台雷达的电源。如果只是通信中断，请重新检测。";action="我已给原雷达断电并重新上电";allow=true;break;
                 case Stage.Done:head=Selected+"配置已验证";body="重新上电后读回 ID "+goal+"、Object 模式，存储状态正常。请先断电再更换下一台雷达。";action="配置下一台";allow=true;break;
-                case Stage.Stopped:case Stage.Fault:head=s==Stage.Fault?"配置尚未验证":"设备未就绪";body=issue;action="检查后重新检测";allow=true;break;
+                case Stage.Stopped:case Stage.Fault:head=s==Stage.Fault?"配置尚未验证":checks!=null && checks.BlockReason(box)!=null?"运行环境未就绪":"设备未就绪";body=issue;action="检查后重新检测";allow=true;break;
             }
             hint.Text=body;heading.Text=head;primary.Content=action;primary.IsEnabled=allow;
-            directions.IsEnabled=s==Stage.Missing||s==Stage.Guard||s==Stage.Driver||s==Stage.Choose||s==Stage.Find||s==Stage.Detecting;
+            directions.IsEnabled=s==Stage.Choose;
             secondary.Content=waiting?"停止检测":"重新检测";secondary.IsEnabled=s!=Stage.Write && s!=Stage.Pre && s!=Stage.Find;
             secondary.Visibility=failed||successful?Visibility.Collapsed:Visibility.Visible;
             Grid.SetColumn(primary,failed||successful?0:2);Grid.SetColumnSpan(primary,failed||successful?3:1);
@@ -192,7 +224,12 @@ namespace SR71 {
             busy.Visibility=waiting?Visibility.Visible:Visibility.Collapsed;
         }
         internal void Begin() {
-            if(started)return;started=true;timer.Start();AutoFind();
+            if(started)return;started=true;timer.Start();CheckEnvironment();
+        }
+        void CheckEnvironment(){
+            checks=null;Show(Stage.Find,null);
+            Prerequisites result=null;
+            Work(token=>{result=Prerequisites.Scan();},()=>{checks=result;AutoFind();},false);
         }
         void AutoFind() {
             if(!running && !closed && phase==Stage.Choose) {
@@ -217,16 +254,18 @@ namespace SR71 {
             if(running||closed||!(phase==Stage.Find||phase==Stage.Guard||phase==Stage.Missing||phase==Stage.Driver||phase==Stage.Online))return;
             try{
                 var next=Box.Find();
-                if(phase!=Stage.Find && (next==null && box==null || (next!=null && box!=null && next.Instance==box.Instance && next.Ready==box.Ready && next.Error==box.Error))) return;
+                if(phase!=Stage.Find && (next==null && box==null || (next!=null && box!=null && next.Instance==box.Instance && next.Ready==box.Ready && next.Error==box.Error && next.Service==box.Service))) return;
                 if(next==null||box==null||next.Instance!=box.Instance)installTried=false;
                 box=next; UpdateBox();
             }catch(Exception ex){box=null;Show(Stage.Stopped,Message(ex));}
         }
-        void UpdateBox(){
-            if(box==null) Show(Stage.Missing,null);
+        void UpdateBox(string driverIssue=null){
+            var blocked=checks.BlockReason(box);
+            if(blocked!=null)Show(Stage.Stopped,blocked);
+            else if(box==null) Show(Stage.Missing,null);
             else if(box.Ready)Show(Stage.Guard,null);
             else if(box.Error==28||box.Error==1||box.Error==0 && String.IsNullOrEmpty(box.Service))
-                Show(installTried?Stage.Online:Stage.Driver,null);
+                Show(installTried?Stage.Online:Stage.Driver,driverIssue);
             else Show(Stage.Stopped,"USB 驱动异常或类型不匹配（代码 "+box.Error+"）。请检查设备管理器中的驱动状态，重新插入盒子。");
         }
         void Restart(){
@@ -238,7 +277,7 @@ namespace SR71 {
             }
             Release();
             if(phase==Stage.Done){goal=0;foreach(var r in radios) r.IsChecked=false;}
-            box=null; current=null;installTried=false; Show(Stage.Find,null);AutoFind();
+            box=null; current=null;installTried=false;CheckEnvironment();
         }
         void Release(){if(bus!=null){bus.Dispose();bus=null;}}
         void Fault(Exception ex){
@@ -266,23 +305,35 @@ namespace SR71 {
                     var err=t.Exception.GetBaseException();
                     if(!driver){Fault(err);return;}
                     Release();current=null;
-                    if(driver && phase==Stage.Find && installTried && err.Message.IndexOf("联网",StringComparison.Ordinal)>=0) {
-                        Show(Stage.Online,Message(err));return;
-                    }
-                    Show(driver?Stage.Stopped:Stage.Fault,Message(err));return;
+                    box=null;
+                    try{box=Box.Find();}catch(Exception ex){Show(Stage.Stopped,Message(ex));return;}
+                    Show(Stage.Stopped,Message(err));return;
                 }
                 try {finish();}catch(Exception ex){Release();Show(Stage.Stopped,Message(ex));}
             },TaskScheduler.FromCurrentSynchronizationContext());
+        }
+        void AfterInstall(Box detected,DriverResult result,bool web){
+            if(detected==null || box.Instance!=detected.Instance)installTried=false;
+            box=detected;
+            if(result==DriverResult.RestartRequired)Show(Stage.Reboot,null);
+            else if(web && installTried && !box.Ready)Show(Stage.Stopped,"未找到可用驱动，请核对盒子型号和系统兼容性。");
+            else UpdateBox(result==DriverResult.TryOnline?"Windows 未完成本地驱动安装。请接入网络后点下方按钮，查找匹配的驱动。":null);
         }
         void Next(){
             if(running)return;
             switch(phase){
                 case Stage.Stopped:case Stage.Fault:case Stage.Done:Restart();break;
+                case Stage.Reboot:Win.Close();break;
                 case Stage.Driver:case Stage.Online:
                     bool web=phase==Stage.Online;installTried=true;
                     Show(Stage.Find,null);heading.Text=web?"正在通过 Windows 更新查找驱动":"正在安装随包驱动";
                     hint.Text="请在 Windows 授权窗口选择“是”。安装完成后会重新检测盒子。";primary.Content="请稍候…";
-                    Work(token=>Drivers.Install(box,web),()=>{box=Box.Find();if(web && box!=null&&!box.Ready)Show(Stage.Stopped,"未找到可用驱动，请核对盒子型号和系统兼容性。");else UpdateBox();},true);break;
+                    var outcome=DriverResult.Finished;
+                    Work(token=>{outcome=Drivers.Install(box,web);},()=>{
+                        Box detected;
+                        try{detected=Box.Find();}catch{box=null;throw;}
+                        AfterInstall(detected,outcome,web);
+                    },true);break;
                 case Stage.Guard:
                     Show(Stage.Detecting,null);
                     Radar result=null;
@@ -315,7 +366,8 @@ namespace SR71 {
         }
 #if TEST
         internal void ExerciseFlow(IBus testBus, IClock clock, int direction,bool success) {
-            box=new Box{Brand="zlg",Ready=true};FakeBus=testBus;TestClock=clock;
+            checks=new Prerequisites(528040,true,true);
+            box=new Box{Brand="zlg",Ready=true,Service="ZLGCAN"};FakeBus=testBus;TestClock=clock;
             UpdateBox();
             if(phase!=Stage.Guard)throw new Exception("Missing one-radar confirmation");
             ClickAndWait();
@@ -344,22 +396,38 @@ namespace SR71 {
             if(running)throw new Exception("UI operation timed out");
         }
         public void Preview(string kind,string destination) {
+            checks=new Prerequisites(533320,true,true);
+            phase=Stage.Find;box=null;current=null;goal=0;installTried=false;
+            foreach(var r in radios)r.IsChecked=false;
             if(kind!="missing") {
-                box=new Box{Brand="cx",Ready=true};
-                radios[2].IsChecked=true;
+                box=new Box{Brand="cx",Ready=true,Service="WinUSB"};
+                if(kind=="choose"||kind=="off"||kind=="done"||kind=="fail"||kind=="confirm")radios[2].IsChecked=true;
                 current=new Radar{Id=3,Output=1,Port=0,Version="1.2.3"};
                 if(kind=="choose") {current.Id=0;current.Output=0;Show(Stage.Choose,null);}
                 if(kind=="done") Show(Stage.Done,null);
                 if(kind=="off") Show(Stage.Off,"已读到目标参数。");
                 if(kind=="fail") {current=null; Show(Stage.Fault,"上电后读到 ID 3  ·  已关闭  ·  CAN1，与预期 ID 3 / Object 不符，请重新检测。");}
                 if(kind=="guard") {current=null;Show(Stage.Guard,null);}
-                if(kind=="driver") {current=null;box.Ready=false;Show(Stage.Driver,null);}
+                if(kind=="driver"||kind=="online"||kind=="installing"||kind=="broken"||kind=="reboot"||kind=="installed"||kind=="unplugged"||kind=="unusable"){
+                    current=null;box.Ready=false;box.Error=kind=="broken"?10u:28u;box.Service="";
+                    box.Instance="adapter";
+                    installTried=kind!="driver"&&kind!="broken";
+                    var fresh=new Box{Instance="adapter",Brand="cx",Ready=true,Service="WinUSB"};
+                    if(kind=="installing")Show(Stage.Find,null);
+                    else if(kind=="online")AfterInstall(box,DriverResult.TryOnline,false);
+                    else if(kind=="unusable")AfterInstall(box,DriverResult.Finished,true);
+                    else if(kind=="installed")AfterInstall(fresh,DriverResult.Finished,false);
+                    else if(kind=="reboot")AfterInstall(fresh,DriverResult.RestartRequired,false);
+                    else if(kind=="unplugged")AfterInstall(null,DriverResult.Finished,false);
+                    else UpdateBox();
+                }
                 if(kind=="confirm") Show(Stage.Confirm,null);
-                if(kind=="online") {current=null;box.Ready=false;Show(Stage.Online,null);}
-            } else Show(Stage.Missing,null);
+                if(kind=="libfail") {current=null;checks=new Prerequisites(528040,false,true);UpdateBox();}
+            } else UpdateBox();
             var surface=Get<Grid>("Surface");
-            surface.Measure(new Size(950,666));surface.Arrange(new Rect(0,0,950,666));surface.UpdateLayout();
-            var img=new RenderTargetBitmap(950,666,96,96,PixelFormats.Pbgra32);img.Render(surface);
+            int w=(int)surface.Width,h=(int)surface.Height;
+            surface.Measure(new Size(w,h));surface.Arrange(new Rect(0,0,w,h));surface.UpdateLayout();
+            var img=new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);img.Render(surface);
             var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(img));
             using(var fs=File.Create(destination))enc.Save(fs);
         }

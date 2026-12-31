@@ -109,9 +109,10 @@ namespace SR71 {
             try {Directory.Delete(dir,false);} catch{}
         }
     }
+    enum DriverResult { Finished, TryOnline, RestartRequired }
     static class Drivers {
         // No user-supplied paths or drivers are passed to the elevated process.
-        public static void Install(Box box,bool online) {
+        public static DriverResult Install(Box box,bool online) {
             box.Check(false);
             string path=Assembly.GetExecutingAssembly().Location;
             var pi=new ProcessStartInfo(path,"--"+(online?"windows-update-":"local-driver-")+box.Brand);
@@ -121,13 +122,14 @@ namespace SR71 {
                 using(var p=Process.Start(pi)){
                     p.WaitForExit();
                     int code=p.ExitCode;
-                    if(code==3010) throw new CheckFailed("驱动需要重启电脑。重启后再次打开本程序。");
+                    if(code==3010)return DriverResult.RestartRequired;
                     if(code==14) throw new CheckFailed("无法唯一匹配盒子，或驱动状态已变化。请重新检测。");
                     if(code==15) throw new CheckFailed("Windows 更新未找到精确匹配的驱动。请向设备供应商确认盒子型号和驱动。");
-                    if(code!=0) throw new CheckFailed(online?"未能在线安装驱动。请检查网络和 Windows 更新服务，或联系管理员。":
-                        "Windows 未完成本地驱动安装（"+code+"）。可联网查找匹配驱动。");
+                    if(code!=0 && !online)return DriverResult.TryOnline;
+                    if(code!=0)throw new CheckFailed("未能在线安装驱动。请检查网络和 Windows 更新服务，或联系管理员。");
                 }
                 Thread.Sleep(1100);
+                return DriverResult.Finished;
             } catch(Win32Exception e) {
                 if(e.NativeErrorCode==1223) throw new CheckFailed("已取消授权，未安装驱动。需要安装时请重试。");
                 throw;

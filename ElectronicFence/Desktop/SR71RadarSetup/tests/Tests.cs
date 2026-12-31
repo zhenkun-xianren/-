@@ -93,9 +93,28 @@ namespace SR71 {
             Assert(Box.Family(@"USB\VID_04D8&PID_0053&MI_01\bar")==null,"not exact");
             Console.WriteLine("Protocol, flow and device checks: "+passed);
         }
+        static void EnvironmentTests(bool bundled) {
+            var loaded=Prerequisites.Scan();
+            Console.WriteLine("Local runtime: "+loaded.NetText+"; SDK: "+loaded.LibraryText(null));
+            Assert(loaded.NetReady,"Framework 4.8 or newer on test host");
+            Assert(loaded.LibraryReady(null)==bundled,"SDK availability matches bundled libraries");
+            Assert(!new Prerequisites(528039,true,true).NetReady,"4.8 lower bound");
+            Assert(new Prerequisites(528040,true,true).NetReady,"4.8 accepted");
+            Assert(new Prerequisites(533320,true,true).NetText.Contains("4.8.1"),"4.8.1");
+            Assert(new Prerequisites(0,true,true).NetText.Contains("未检测到"),"missing runtime");
+            Assert(new Prerequisites(-1,true,true).NetText.Contains("无法核验"),"unknown runtime");
+            var partial=new Prerequisites(528040,false,true);
+            Assert(partial.LibraryText(null).Contains("创芯"),"name the missing library");
+            Assert(partial.BlockReason(new Box{Brand="zlg"})==null,"other family still usable");
+            Assert(partial.BlockReason(new Box{Brand="cx"})!=null,"required library unavailable");
+            Assert(Prerequisites.DriverText(new Box{Error=1},false)=="未配置完成","driver not configured");
+            Assert(Prerequisites.DriverText(new Box{Service="other"},false).Contains("不匹配"),"wrong driver");
+            Assert(Prerequisites.DriverText(new Box(),false)=="未检测到驱动","missing service");
+        }
         [STAThread] public static int Main(string[] args) {
             try {
                 ProtocolTests();
+                EnvironmentTests(typeof(Tests).Assembly.GetManifestResourceInfo("payload")!=null);
                 if(typeof(Tests).Assembly.GetManifestResourceInfo("payload")!=null)
                 foreach(var kind in new[]{"cx","zlg"}){
                     using(var b=new CanBus(new Box{Brand=kind},true)) Console.WriteLine(kind+" VCI exports: OK");
@@ -120,8 +139,22 @@ namespace SR71 {
                 new PanelUi().ExerciseFlow(fail,fail,1,false);
                 Assert(fail.Count==1,"no repeat");
                 var ui=new PanelUi();
-                foreach(string k in new[]{"missing","guard","choose","off","done","fail","driver","online","confirm"}) {
+                foreach(string k in new[]{"guard","choose","off","done","fail","driver","online","confirm","installing","broken","libfail","missing","reboot","installed","unplugged","unusable"}) {
                     ui.Preview(k,"work/"+k+".png");
+                    string status=((System.Windows.Controls.TextBlock)ui.Win.FindName("DriverStatus")).Text;
+                    string summary=((System.Windows.Controls.TextBlock)ui.Win.FindName("EnvSummary")).Text;
+                    string button=(string)((System.Windows.Controls.Button)ui.Win.FindName("Action")).Content;
+                    if(k=="driver")Assert(status=="未安装" && summary=="缺少驱动" && button=="安装驱动","missing driver");
+                    if(k=="online")Assert(status=="未安装" && button.Contains("联网"),"driver online fallback");
+                    if(k=="broken")Assert(status.Contains("异常") && status.Contains("10") && button.Contains("重新检测"),"fault code");
+                    if(k=="missing")Assert(status=="接入盒子后检查" && summary=="等待接入","unplugged clears status");
+                    if(k=="installing")Assert(status=="安装中…" && summary!="环境已就绪","install pending");
+                    if(k=="reboot")Assert(status=="需重启电脑" && summary=="需要重启" && button=="关闭助手","reboot before readiness");
+                    if(k=="installed")Assert(summary=="环境已就绪" && button.Contains("检测雷达"),"driver re-enumerated and ready");
+                    if(k=="unplugged")Assert(status=="接入盒子后检查" && summary=="等待接入","adapter removed during install");
+                    if(k=="unusable")Assert(status=="未安装" && button.Contains("重新检测"),"successful installer alone is insufficient");
+                    if(k=="libfail")Assert(summary=="通信库异常" && button.Contains("重新检测"),"SDK blocks detection");
+                    if(k=="guard"||k=="fail")Assert(summary=="环境已就绪" && status.Contains("可用"),"environment independent of radar status");
                 }
                 Console.WriteLine("Checks passed: "+passed+". WPF screenshots rendered. No hardware writes.");app.Shutdown();
                 return 0;

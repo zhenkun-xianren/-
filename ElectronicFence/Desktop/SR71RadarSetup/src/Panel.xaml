@@ -1,5 +1,5 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="SR71  雷达配置助手" WindowStartupLocation="CenterScreen" Width="966" Height="708" MinWidth="760" MinHeight="550"
+    Title="SR71  雷达配置助手" WindowStartupLocation="CenterScreen" Width="966" Height="766" MinWidth="760" MinHeight="575"
     FontFamily="Microsoft YaHei UI" FontSize="14" Foreground="#152E3B" Background="#F1F5F7" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
     <Style TargetType="Button">
@@ -37,10 +37,20 @@
     </Style>
     <Style x:Key="muted" TargetType="TextBlock"><Setter Property="Foreground" Value="#536D7B"/><Setter Property="FontSize" Value="13"/></Style>
     <Style x:Key="cap" TargetType="TextBlock"><Setter Property="FontWeight" Value="DemiBold"/><Setter Property="FontSize" Value="18"/></Style>
-    <Style x:Key="row" TargetType="StackPanel"><Setter Property="Margin" Value="0,0,0,19"/></Style>
+    <Style x:Key="checkLabel" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="#526C78"/><Setter Property="FontSize" Value="13"/>
+      <Setter Property="Margin" Value="0,0,0,5"/>
+    </Style>
+    <Style x:Key="checkValue" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="DemiBold"/>
+    </Style>
+    <Style x:Key="split" TargetType="Border">
+      <Setter Property="BorderBrush" Value="#DFE8EB"/><Setter Property="BorderThickness" Value="1,0,0,0"/>
+      <Setter Property="Padding" Value="21,0,0,0"/><Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
   </Window.Resources>
-  <Viewbox Stretch="Uniform"><Grid x:Name="Surface" Width="950" Height="666" Background="#F1F5F7">
-    <Grid.RowDefinitions><RowDefinition Height="78"/><RowDefinition Height="*"/><RowDefinition Height="54"/></Grid.RowDefinitions>
+  <Viewbox Stretch="Uniform"><Grid x:Name="Surface" Width="950" Height="724" Background="#F1F5F7">
+    <Grid.RowDefinitions><RowDefinition Height="72"/><RowDefinition Height="98"/><RowDefinition Height="*"/><RowDefinition Height="52"/></Grid.RowDefinitions>
     <Border Background="White" BorderBrush="#DAE5E8" BorderThickness="0,0,0,1" Padding="30,0"><Grid>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
         <Border Width="43" Height="43" CornerRadius="12" Background="#076F68">
@@ -61,11 +71,38 @@
         <TextBlock Foreground="#466473" VerticalAlignment="Center" Text="输出模式   Object"/>
       </StackPanel>
     </Grid></Border>
-    <Grid Grid.Row="1" Margin="28,23,28,0">
+    <Border Grid.Row="1" Margin="28,15,28,0" Background="White" BorderBrush="#DCE6E9" BorderThickness="1" CornerRadius="13">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="204"/><ColumnDefinition Width="222"/><ColumnDefinition Width="228"/><ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel VerticalAlignment="Center" Margin="22,0,0,0" Orientation="Horizontal">
+          <Border x:Name="EnvBadge" Width="36" Height="36" CornerRadius="18" Background="#E5EFF8" Margin="0,0,12,0">
+            <Path x:Name="EnvGlyph" Stroke="#296489" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <StackPanel><TextBlock Style="{StaticResource checkLabel}" Text="运行环境检查"/>
+            <TextBlock x:Name="EnvSummary" Style="{StaticResource checkValue}" FontSize="17" Text="正在检查"/>
+          </StackPanel>
+        </StackPanel>
+        <Border Grid.Column="1" Style="{StaticResource split}"><StackPanel>
+          <TextBlock Style="{StaticResource checkLabel}" Text=".NET Framework"/>
+          <TextBlock x:Name="NetStatus" Style="{StaticResource checkValue}"/>
+        </StackPanel></Border>
+        <Border Grid.Column="2" Style="{StaticResource split}"><StackPanel>
+          <TextBlock Style="{StaticResource checkLabel}" Text="CAN 通信库"/>
+          <TextBlock x:Name="LibraryStatus" Style="{StaticResource checkValue}"/>
+        </StackPanel></Border>
+        <Border Grid.Column="3" Style="{StaticResource split}"><StackPanel>
+          <TextBlock Style="{StaticResource checkLabel}" Text="USB-CAN 驱动"/>
+          <TextBlock x:Name="DriverStatus" Style="{StaticResource checkValue}"/>
+        </StackPanel></Border>
+      </Grid>
+    </Border>
+    <Grid Grid.Row="2" Margin="28,14,28,0">
       <Grid.ColumnDefinitions><ColumnDefinition Width="296"/><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
       <Border Background="#143640" CornerRadius="16" ClipToBounds="True">
         <Grid>
-          <Grid.RowDefinitions><RowDefinition Height="122"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <Grid.RowDefinitions><RowDefinition Height="108"/><RowDefinition Height="*"/></Grid.RowDefinitions>
           <Canvas IsHitTestVisible="False" ClipToBounds="True" Margin="6">
             <Ellipse Canvas.Left="161" Canvas.Top="-38" Width="185" Height="185" Stroke="#26505A" StrokeThickness="1"/>
             <Ellipse Canvas.Left="184" Canvas.Top="-15" Width="139" Height="139" Stroke="#26505A" StrokeThickness="1"/>
@@ -82,7 +119,7 @@
           </StackPanel>
           <StackPanel Grid.Row="1" Margin="24,0">
             <Border Height="1" Background="#31545E" Margin="0,0,0,22"/>
-            <Grid x:Name="StatusGrid" Height="231"/>
+            <Grid x:Name="StatusGrid" Height="219"/>
             <Border Background="#224650" Padding="15,14" CornerRadius="9" Height="100">
               <StackPanel><TextBlock Foreground="#B7D6D9" FontSize="13">当前雷达参数</TextBlock>
                 <TextBlock x:Name="Reading" Margin="0,8,0,0" Foreground="White" FontSize="14" TextWrapping="Wrap" Text="等待连接"/>
@@ -115,11 +152,11 @@
         </Grid>
       </Border>
     </Grid>
-    <Grid Grid.Row="2" Margin="31,0">
+    <Grid Grid.Row="3" Margin="31,0">
       <TextBlock VerticalAlignment="Center" Foreground="#4A6572" FontSize="13" Text="断电后接线  ·  每次只接一台已独立供电的 SR71 雷达  ·  请勿接入运行中的整车总线"/>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
         <Button x:Name="Help" Background="Transparent" BorderBrush="Transparent" Padding="6,5" FontSize="13" Foreground="#006F63" Content="接线与操作帮助"/>
-        <TextBlock VerticalAlignment="Center" Margin="12,0,0,0" Foreground="#587682" FontSize="12" Text="v1.0.0"/>
+        <TextBlock VerticalAlignment="Center" Margin="12,0,0,0" Foreground="#587682" FontSize="12" Text="v1.1.0"/>
       </StackPanel>
     </Grid>
   </Grid></Viewbox>
