@@ -1,0 +1,31 @@
+[CmdletBinding()]
+param(
+ [Parameter(Mandatory=$true)][string]$Archive,
+ [Parameter(Mandatory=$true)][string]$Destination,
+ [switch]$Offline
+)
+$ErrorActionPreference='Stop'
+$Archive=(Resolve-Path -LiteralPath $Archive).Path
+$Destination=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
+if ((Get-FileHash -LiteralPath $Archive).Hash -ne '5D659DBF0263144C1052243AC2DE4BCF9BD9716C382C8DFBAFBEE4E38844A658'){throw 'Wrong archive'}
+if(Test-Path $Destination){throw 'Choose an empty new path.'}
+Expand-Archive -LiteralPath $Archive -DestinationPath $Destination
+$project="$Destination\SR71Radar"
+& "$PSScriptRoot\..\RadarExit151\Apply-Exit.ps1" -Project $project
+& "$PSScriptRoot\..\RadarTargetControls\Apply-TargetControls.ps1" -Project $project
+& "$PSScriptRoot\..\RadarDistance153\Apply-Distance.ps1" -Project $project
+& "$PSScriptRoot\..\RadarDebug154\Apply-Debug.ps1" -Project $project
+& "$PSScriptRoot\..\RadarDebug155\Apply-Menu.ps1" -Project $project
+& "$PSScriptRoot\Apply-Observe.ps1" -Project $project
+$opts=@('-p',$project,'--console=plain')
+if($Offline){$opts+='--offline'}
+& "$project\gradlew.bat" @opts :app:assembleDebug :app:testDebugUnitTest
+if($LASTEXITCODE){throw 'Build or unit tests failed.'}
+$apk="$project\app\build\outputs\apk\debug\app-debug.apk"
+$tools="$env:ANDROID_HOME\build-tools\34.0.0"
+& "$tools\apksigner.bat" verify --verbose --print-certs $apk
+if($LASTEXITCODE){throw 'Invalid signature.'}
+$info=(& "$tools\aapt.exe" dump badging $apk | Select-String '^package:').Line
+if ($LASTEXITCODE -or !$info -or !$info.StartsWith("package: name='com.sr71.radar' versionCode='16' versionName='1.5.6'")) {throw 'Wrong application.'}
+$info
+Get-FileHash $apk
