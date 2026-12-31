@@ -10,6 +10,8 @@ namespace SR71 {
         public int Id,Mode,Port,Count;
         public bool conflict,secondPort,stale,onlyBeat,noBeat,noWrite,skipAck,skipRead,holdPower,cut,wrongFirmware,dropMode,revertId;
         public long changeAt=-1;
+        public Func<long,IEnumerable<Frame>> bootFrames;
+        public long stopAfterBoot=-1;
         public Frame command;
         public void Wait(){Ms+=25;}
         public void EnsurePresent(){if(cut && Ms>=4500)throw new CheckFailed("USB-CAN 盒子已断开");}
@@ -26,6 +28,9 @@ namespace SR71 {
         public IEnumerable<Frame> Poll(){
             long delta=changeAt<0 ? -1 : Ms-changeAt;
             if(!holdPower && delta>=0 && delta<5100)yield break;
+            if(delta>=5100 && bootFrames!=null)
+                foreach(var frame in bootFrames(delta-5100))yield return frame;
+            if(stopAfterBoot>=0 && delta>=5100+stopAfterBoot)yield break;
             if(Ms%500!=0 || stale && Ms!=0)yield break;
             int id=delta>=5100 && revertId?0:Id;
             if(!noBeat)yield return new Frame(Port,0x700+16*id,1,3,(byte)(wrongFirmware&&delta>=5100?8:7));
@@ -43,6 +48,52 @@ namespace SR71 {
             throw new Exception("Expected failure: "+message);
         }
         static string Hex(Frame f){return BitConverter.ToString(f.Bytes);}
+        static Fake BootWith(Func<long,IEnumerable<Frame>> extra) {
+            return new Fake{Id=4,Mode=1,bootFrames=extra};
+        }
+        static Radar Restart(Fake b) {
+            var session=b.Session();var current=session.Detect();
+            b.changeAt=b.Ms+500;
+            return session.PowerCycle(current,4,current.Id);
+        }
+        static void BootTests(){
+            // Only the first poll after power returns has a heartbeat at ID 0.
+            Frame[] empty=new Frame[0], zero={new Frame(0,0x700,1,3,7)};
+            var b=BootWith(t=>t==0?zero:empty);
+            var s=b.Session();
+            var before=s.Detect();
+            b.changeAt=b.Ms+500;
+            var verified=s.PowerCycle(before,4);
+            Assert(verified.Matches(4) && b.Count==0,"one startup heartbeat, ID 0 then ID 4, no writes");
+            Assert(s.BootNote.Contains("CAN1 / ID 0 (0x700)") && s.BootNote.Contains("ID 4"),"startup evidence");
+            Assert(b.Ms-b.changeAt>=5100+250+2150,"observation begins at target, not the power-on prompt");
+            var old=BootWith(t=>t==0?new[]{new Frame(0,0x720,1,3,7)}:empty);
+            old.Id=2;var session=old.Session();var original=session.Detect();
+            var written=session.Configure(original,4,true);
+            old.changeAt=old.Ms+500;
+            Assert(session.PowerCycle(written,4,original.Id).Matches(4) && old.Count==1,"previous ID prefix, no retransmit");
+            Fails(()=>Restart(BootWith(t=>t==0?new[]{new Frame(1,0x700,1,3,7)}:empty)),"CAN2 / ID 0");
+            Fails(()=>Restart(BootWith(t=>t==0?new[]{new Frame(0,0x720,1,3,7)}:empty)),"ID 2 (0x720)");
+            Fails(()=>Restart(BootWith(t=>t==0?new[]{new Frame(0,0x700,1,3,8)}:empty)),"多个编号");
+            Fails(()=>Restart(BootWith(t=>t==0||t==500?zero:empty)),"多个编号");
+            Fails(()=>Restart(BootWith(t=>t==2000?zero:empty)),"ID 0 (0x700)");
+            Fails(()=>Restart(BootWith(t=>t==0?new[]{new Frame(0,0x700,1,3,7),new Frame(0,0x710,1,3,7)}:empty)),"多个编号");
+            var stale=BootWith(t=>t==0?zero:empty);stale.stopAfterBoot=1000;
+            Fails(()=>Restart(stale),"心跳");
+            var noHeartbeat=BootWith(t=>t==0?zero:empty);
+            var silent=noHeartbeat.Session();var first=silent.Detect();noHeartbeat.noBeat=true;noHeartbeat.changeAt=noHeartbeat.Ms+500;
+            Fails(()=>silent.PowerCycle(first,4),"心跳");
+            var read=new WindowRead();var target=new Radar{Id=4,Port=0,Version="1.3.7"};
+            read.Push(zero[0],0);
+            Assert(!read.CanStartTarget(new Frame(0,0x740),1001,target,4),"late ID transition");
+            var state=new Frame(0,0x201,192,0,0,0,0,4,0,0);
+            read.Push(state,0);read.Push(state,500);
+            Assert(!read.CanStartTarget(new Frame(0,0x740),550,target,4),"stable other ID cannot be discarded");
+            var strict=new Fake{Id=4,Mode=1};var initial=strict.Session().Detect();strict.conflict=true;
+            Fails(()=>strict.Session().Configure(initial,1,true),"多个编号");
+            Assert(strict.Count==0,"pre-write conflict cannot be ignored");
+            Console.WriteLine("Boot transition and conflict checks passed.");
+        }
         static void ProtocolTests(){
             Assert(Hex(Protocol.Changes(new Radar{Id=0,Output=1},1))=="82-00-00-00-01-80-00-00","ID 1 protocol sample");
             Assert(Hex(Protocol.Changes(new Radar{Id=4,Output=2},4))=="88-00-00-00-08-80-00-00","Object only");
@@ -114,6 +165,7 @@ namespace SR71 {
         [STAThread] public static int Main(string[] args) {
             try {
                 ProtocolTests();
+                BootTests();
                 EnvironmentTests(typeof(Tests).Assembly.GetManifestResourceInfo("payload")!=null);
                 if(typeof(Tests).Assembly.GetManifestResourceInfo("payload")!=null)
                 foreach(var kind in new[]{"cx","zlg"}){
@@ -135,15 +187,22 @@ namespace SR71 {
                 var equal=new Fake{Id=2,Mode=1,changeAt=6200};
                 new PanelUi().ExerciseFlow(equal,equal,2,true);
                 Assert(equal.Count==0,"same parameters, no write");
+                var prefix=BootWith(t=>t==0?new[]{new Frame(0,0x700,1,3,7)}:new Frame[0]);
+                prefix.changeAt=6200;
+                new PanelUi().ExerciseFlow(prefix,prefix,4,true);
+                Assert(prefix.Count==0,"UI verification after startup prefix");
                 var fail=new Fake{Id=0,Mode=0,changeAt=8500,dropMode=true};
                 new PanelUi().ExerciseFlow(fail,fail,1,false);
                 Assert(fail.Count==1,"no repeat");
                 var ui=new PanelUi();
-                foreach(string k in new[]{"guard","choose","off","done","fail","driver","online","confirm","installing","broken","libfail","missing","reboot","installed","unplugged","unusable"}) {
+                foreach(string k in new[]{"guard","choose","off","done","fail","driver","online","confirm","installing","broken","libfail","missing","reboot","installed","unplugged","unusable","startup","conflict"}) {
                     ui.Preview(k,"work/"+k+".png");
                     string status=((System.Windows.Controls.TextBlock)ui.Win.FindName("DriverStatus")).Text;
                     string summary=((System.Windows.Controls.TextBlock)ui.Win.FindName("EnvSummary")).Text;
                     string button=(string)((System.Windows.Controls.Button)ui.Win.FindName("Action")).Content;
+                    string hint=((System.Windows.Controls.TextBlock)ui.Win.FindName("Hint")).Text;
+                    if(k=="conflict")Assert(hint.Contains("ID 4 (0x740)") && hint.Contains("ID 0 (0x700)") && button.Contains("重新检测"),"source details");
+                    if(k=="startup")Assert(hint.Contains("启动时先收到") && button.Contains("断电"),"operator confirmation still required");
                     if(k=="driver")Assert(status=="未安装" && summary=="缺少驱动" && button=="安装驱动","missing driver");
                     if(k=="online")Assert(status=="未安装" && button.Contains("联网"),"driver online fallback");
                     if(k=="broken")Assert(status.Contains("异常") && status.Contains("10") && button.Contains("重新检测"),"fault code");

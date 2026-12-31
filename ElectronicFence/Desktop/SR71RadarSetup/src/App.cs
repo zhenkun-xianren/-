@@ -15,7 +15,7 @@ using System.Runtime.InteropServices;
 
 [assembly: AssemblyTitle("SR71 雷达配置助手")]
 [assembly: AssemblyProduct("SR71 雷达配置助手")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
 namespace SR71 {
     static class App {
         [DllImport("kernel32.dll",CharSet=CharSet.Unicode)] static extern bool SetDllDirectory(string path);
@@ -209,7 +209,7 @@ namespace SR71 {
                 case Stage.Write:head="正在等待雷达确认";body=issue;action="正在配置，请勿断电";break;
                 case Stage.Off:head="请给雷达断电";body=issue+"请保持 USB 连接，关闭雷达电源，等本页提示再上电（约 4 秒）。";action="等待雷达断电…";break;
                 case Stage.On:head="请给同一台雷达重新上电";body="保持 USB 盒子连接，给原雷达供电。将自动读取新参数，请勿换雷达。";action="等待雷达回复…";break;
-                case Stage.Confirm:head="读回参数一致，请确认断电操作";body="请确认刚才实际断开并恢复了这台雷达的电源。如果只是通信中断，请重新检测。";action="我已给原雷达断电并重新上电";allow=true;break;
+                case Stage.Confirm:head="读回参数一致，请确认断电操作";body=(issue??"")+"请确认同一台雷达实际断电后又上电。如果只是通信中断，请重新检测。";action="我已给原雷达断电并重新上电";allow=true;break;
                 case Stage.Done:head=Selected+"配置已验证";body="重新上电后读回 ID "+goal+"、Object 模式，存储状态正常。请先断电再更换下一台雷达。";action="配置下一台";allow=true;break;
                 case Stage.Stopped:case Stage.Fault:head=s==Stage.Fault?"配置尚未验证":checks!=null && checks.BlockReason(box)!=null?"运行环境未就绪":"设备未就绪";body=issue;action="检查后重新检测";allow=true;break;
             }
@@ -240,7 +240,7 @@ namespace SR71 {
                     foreach(Frame f in bus.Poll()) {
                         if(Protocol.Sensor(f.Id)<0) continue;
                         if(f.Port!=current.Port || Protocol.Sensor(f.Id)!=current.Id)
-                            throw new CheckFailed("检测到其他编号或通道。请断电后只接一台雷达，再重新检测。");
+                            throw new CheckFailed("原为 CAN"+(current.Port+1)+" / ID "+current.Id+"，又收到 "+f.Source+"。请断电后只接一台雷达和一个通道，再重新检测。");
                         if(f.Id==0x201+current.Id*16) {
                             var check=Protocol.Decode(f);
                             if(check.Output!=current.Output)throw new CheckFailed("输出模式发生变化，请重新检测。");
@@ -342,7 +342,7 @@ namespace SR71 {
                 case Stage.Choose:
                     if(goal==0)return;
                     Show(Stage.Pre,"正在重新核对当前设备…");
-                    Radar preview=current, returned=null;int target=goal;
+                    Radar preview=current, returned=null;int target=goal;string bootNote=null;
                     Work(token=>{
                         var session=new ConfigSession(bus,Clock(),token,(k,m)=>Win.Dispatcher.Invoke(()=>{
                             if(k=="writing")Show(Stage.Write,m);
@@ -350,8 +350,9 @@ namespace SR71 {
                         }));
                         var after=session.Configure(preview,target,true);
                         Win.Dispatcher.Invoke(()=>{current=after;Show(Stage.Off,preview.Matches(target)?"参数已正确，未重复写入。":"已读到目标参数。");});
-                        returned=session.PowerCycle(after,target);
-                    },()=>{Release();current=returned;Show(Stage.Confirm,null);},false);break;
+                        returned=session.PowerCycle(after,target,preview.Id);
+                        bootNote=session.BootNote;
+                    },()=>{Release();current=returned;Show(Stage.Confirm,bootNote);},false);break;
                 case Stage.Confirm:Show(Stage.Done,null);break;
             }
         }
@@ -422,6 +423,14 @@ namespace SR71 {
                     else UpdateBox();
                 }
                 if(kind=="confirm") Show(Stage.Confirm,null);
+                if(kind=="startup") {radios[2].IsChecked=true;Show(Stage.Confirm,"启动时先收到 CAN1 / ID 0 (0x700)，随后稳定为 ID 3。");}
+                if(kind=="conflict") {
+                    current=null;
+                    var read=new WindowRead();
+                    read.Push(new Frame(0,0x740,1,3,7),0);
+                    try{read.Push(new Frame(0,0x700,1,3,7),500);}
+                    catch(CheckFailed e){Show(Stage.Fault,e.Message);}
+                }
                 if(kind=="libfail") {current=null;checks=new Prerequisites(528040,false,true);UpdateBox();}
             } else UpdateBox();
             var surface=Get<Grid>("Surface");

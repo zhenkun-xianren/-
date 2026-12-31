@@ -156,7 +156,7 @@
       <TextBlock VerticalAlignment="Center" Foreground="#4A6572" FontSize="13" Text="断电后接线  ·  每次只接一台已独立供电的 SR71 雷达  ·  请勿接入运行中的整车总线"/>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
         <Button x:Name="Help" Background="Transparent" BorderBrush="Transparent" Padding="6,5" FontSize="13" Foreground="#006F63" Content="接线与操作帮助"/>
-        <TextBlock VerticalAlignment="Center" Margin="12,0,0,0" Foreground="#587682" FontSize="12" Text="v1.1.0"/>
+        <TextBlock VerticalAlignment="Center" Margin="12,0,0,0" Foreground="#587682" FontSize="12" Text="v1.1.1"/>
       </StackPanel>
     </Grid>
   </Grid></Viewbox>

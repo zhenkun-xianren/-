@@ -11,6 +11,7 @@ namespace SR71 {
         internal int Port, Id;
         internal byte[] Bytes;
         internal Frame(int port, int id, params byte[] bytes) { Port=port; Id=id; Bytes=bytes; }
+        internal string Source {get{return "CAN"+(Port+1)+" / ID "+Protocol.Sensor(Id)+" (0x"+Id.ToString("X3")+")";}}
     }
     sealed class Radar {
         public int Id, Port, Output;
@@ -66,16 +67,19 @@ namespace SR71 {
 
     // A new observation window is required on each side of a write and a power cycle.
     sealed class WindowRead {
-        int seenId=-1, seenChannel=-1, stable;
-        long first=-1;
+        int stable;
+        long first=-1, last=-1, started=-1;
+        internal Frame Origin {get;private set;}
         string version;
         internal Radar State;
         internal void Push(Frame f, long now) {
             int id=Protocol.Sensor(f.Id);
             if(id<0) return;
-            if(seenId>=0 && (seenId!=id || seenChannel!=f.Port))
-                throw new CheckFailed("发现多个编号或通道。请断电后只接一台雷达、一个 CAN 通道，再重新检测。");
-            seenId=id; seenChannel=f.Port;
+            if(Origin==null) {Origin=f;started=now;}
+            else if(Origin.Port!=f.Port || Protocol.Sensor(Origin.Id)!=id) {
+                string reason=Origin.Port!=f.Port?"多个 CAN 通道":"同一通道出现多个编号";
+                throw new CheckFailed(reason+"。"+Origin.Source+" 和 "+f.Source+"。请检查接线，只接一台雷达和一个通道后重新检测。");
+            }
             if(f.Id==0x700+id*16 && f.Bytes.Length>=3) {
                 string v=String.Format("{0}.{1}.{2}", f.Bytes[0],f.Bytes[1],f.Bytes[2]);
                 if(version!=null && version!=v) throw new CheckFailed("雷达版本发生变化。请检查是否接入多台设备。");
@@ -86,7 +90,18 @@ namespace SR71 {
             if(State==null || State.Output!=r.Output || State.ReadOk!=r.ReadOk || State.WriteOk!=r.WriteOk) {
                 stable=1; first=now;
             } else if(now-first>=400) {stable++;}
-            State=r;
+            State=r;last=now;
+        }
+        // Only a short, one-way prefix is eligible. A second stable state, a
+        // different firmware, or an unrelated ID is never a startup exception.
+        internal bool CanStartTarget(Frame f,long now,Radar expected,int previousId) {
+            if(Origin==null || now-started>1000 || stable>=2 || Origin.Port!=expected.Port ||
+               f.Port!=expected.Port || Protocol.Sensor(f.Id)!=expected.Id)return false;
+            int id=Protocol.Sensor(Origin.Id);
+            return id!=expected.Id && (id==0 || id==previousId) && (version==null || version==expected.Version);
+        }
+        internal bool Sustained(long now) {
+            return started>=0 && now-started>=2150 && first>=0 && last-first>=1500 && now-last<=1500;
         }
         internal Radar Complete() {
             if (stable<2 || version==null) return null;
@@ -100,10 +115,11 @@ namespace SR71 {
         readonly IClock clock;
         readonly CancellationToken cancel;
         readonly Action<string,string> report;
+        internal string BootNote {get;private set;}
         internal ConfigSession(IBus b,IClock c,CancellationToken token,Action<string,string> note) {
             bus=b; clock=c; cancel=token; report=note;
         }
-        Radar Observe(int timeout, bool afterWrite, int goal) {
+        Radar Observe(int timeout, bool afterWrite, int goal, Radar reboot=null,int previousId=-1) {
             cancel.ThrowIfCancellationRequested();
             bus.EnsurePresent();
             bus.Flush();
@@ -111,9 +127,20 @@ namespace SR71 {
             var read=new WindowRead();
             while(clock.Ms-start<timeout) {
                 cancel.ThrowIfCancellationRequested();
-                foreach(Frame f in bus.Poll()) read.Push(f,clock.Ms);
+                foreach(Frame f in bus.Poll()) {
+                    long now=clock.Ms;
+                    if(reboot!=null && Protocol.Sensor(f.Id)>=0) {
+                        if(f.Port!=reboot.Port)
+                            throw new CheckFailed("复验通道不同。断电前为 CAN"+(reboot.Port+1)+" / ID "+goal+"，上电后收到 "+f.Source+"。请检查接线和盒子通道。");
+                        if(BootNote==null && read.CanStartTarget(f,now,reboot,previousId)) {
+                            BootNote="启动时先收到 "+read.Origin.Source+"，随后稳定为 ID "+goal+"。";
+                            read=new WindowRead(); // discard ALL earlier evidence, including the heartbeat
+                        }
+                    }
+                    read.Push(f,now);
+                }
                 Radar r=read.Complete();
-                if(r!=null && clock.Ms-start>=2150) {
+                if(r!=null && clock.Ms-start>=2150 && (reboot==null || read.Sustained(clock.Ms))) {
                     if(!afterWrite || (r.Matches(goal) && r.WriteOk)) {
                         bus.EnsurePresent();
                         return r;
@@ -151,7 +178,8 @@ namespace SR71 {
             return after;
         }
 
-        internal Radar PowerCycle(Radar before,int goal) {
+        internal Radar PowerCycle(Radar before,int goal,int previousId=-1) {
+            BootNote=null;
             bus.Flush();
             long last=clock.Ms, started=last, check=last;
             while(clock.Ms-started<120000) {
@@ -160,7 +188,7 @@ namespace SR71 {
                 foreach(Frame f in bus.Poll()) {
                     if(Protocol.Sensor(f.Id)<0) continue;
                     if(Protocol.Sensor(f.Id)!=goal || f.Port!=before.Port)
-                        throw new CheckFailed("检测到其他编号或通道。请只给原来的雷达重新上电。");
+                        throw new CheckFailed("等待断电时，原为 CAN"+(before.Port+1)+" / ID "+goal+"，又收到 "+f.Source+"。请检查接线，只给原雷达重新上电。");
                     last=clock.Ms;
                 }
                 if(clock.Ms-last>=3400) break;
@@ -169,7 +197,7 @@ namespace SR71 {
             if(clock.Ms-last<3400) throw new CheckFailed("等待断电超时。未验证保存，可以重新检测。");
             bus.EnsurePresent();
             report("on","现在给同一台雷达重新上电，保持 USB 盒子连接。");
-            Radar verified=Observe(90000,false,0);
+            Radar verified=Observe(90000,false,goal,before,previousId);
             if(!verified.SameUnit(before)) throw new CheckFailed("雷达版本或通道已变化，无法确认保存结果。");
             if(!verified.Matches(goal)) throw new CheckFailed("上电后读到 "+verified.Label+"，与预期 ID "+goal+" / Object 不符，请重新检测。");
             if(!verified.ReadOk || !verified.WriteOk)
