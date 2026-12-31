@@ -84,6 +84,73 @@ namespace RadarUsb
                     (manual ? !String.IsNullOrWhiteSpace(address.Text) : candidate!=null);
         }
 
+        int reconnectAttempts;
+        bool recoverDownload;
+        DateTime nextReconnect;
+
+        Board Recovering
+        {
+            get
+            {
+                return recoverDownload && selected!=null &&
+                    selectedFor!=null && selectedFor.Paired ? selectedFor : null;
+            }
+        }
+
+        internal static Endpoint OriginalService(Discovery result,Board previous)
+        {
+            if(previous==null || !previous.Paired || result.Services.Any(s=>s.Pairing)) return null;
+            var endpoint=result.Unique(false);
+            if(endpoint==null || endpoint.Address!=previous.Address || !endpoint.Matches(previous.Serial)) return null;
+            return endpoint;
+        }
+
+        async Task CheckRecovery(Wireless wireless,Discovery result,Board previous,int stamp)
+        {
+            var service=OriginalService(result,previous);
+            bool request=service!=null && service.LiveRoute==null && reconnectAttempts<3 && DateTime.UtcNow>=nextReconnect;
+            if(request)
+            {
+                reconnectAttempts++;
+                nextReconnect=DateTime.UtcNow.AddSeconds(10);
+            }
+            if(service!=null && (request || service.LiveRoute!=null))
+            {
+                Bridge recovered=null;
+                var found=await Task.Run(()=>{
+                    lock(wire)
+                    {
+                        if(request)
+                        {
+                            // Only the original, still-advertised paired service. Never dial a numeric IP.
+                            tools.Adb("connect "+previous.Serial.TrimEnd('.'),10);
+                            result=wireless.Discover();
+                            service=OriginalService(result,previous);
+                        }
+                        if(service==null || service.LiveRoute==null) return null;
+                        recovered=new Bridge(tools,wireless,service);
+                        return recovered.Detect(true);
+                    }
+                });
+                if(closed || stamp!=epoch) return;
+                if(previous.SamePair(found))
+                {
+                    bridge=recovered;
+                    bound=true;
+                    selectedFor=found;
+                    selected.Transfer.Rebind(found);
+                    Display(found);
+                    if(selected.Transfer.Pending)
+                        Message("已重新连接 · "+selected.Transfer.Percentage+"%","点击「继续下载」核对已传内容，再从断点继续。",false,selected.Transfer.Percentage);
+                    return;
+                }
+            }
+            Label("Connection").Text="无线中断，正在找回原屏幕";
+            Label("Hint").Text="保持同一热点和无线调试开启。不会自动安装或切换设备。";
+            Label("NetworkPrompt").Text="等待原屏幕恢复配对连接";
+            Tip("若长时间未恢复，请在原屏幕关掉再打开无线调试，保持此窗口打开。");
+        }
+
         void Unbind()
         {
             ++epoch;
@@ -184,10 +251,19 @@ namespace RadarUsb
             { title="暂未读到网络状态"; hint="请检查网络和板上无线调试，然后重新检测。"; }
             if(bound)
             {
+                reconnectAttempts=0;
+                nextReconnect=DateTime.MinValue;
                 bound=false;
                 bridge=new Bridge(tools,network);
                 ResetForm(false);
                 Tip("正在重新查找屏幕，连接后请核对目标设备。");
+                if(Recovering!=null)
+                {
+                    title="无线中断，正在找回原屏幕";
+                    hint="请保持热点和无线调试开启。";
+                    Label("NetworkPrompt").Text="等待原屏幕恢复配对连接";
+                    Tip("已保留文件和下载结果。恢复连接后不会自动安装。");
+                }
             }
             Label("Connection").Text=title;
             Label("Hint").Text=hint;

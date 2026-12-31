@@ -1,13 +1,52 @@
 using System;
 using System.Net;
+using System.IO;
+using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
 
 namespace RadarUsb
 {
     // Synthetic subnet and ADB responses. No real clients, credentials or network requests.
-    sealed class FakeWifi : Fake
+    sealed class FakeWifi : Fake, IWifiFiles
     {
+        public readonly MemoryStream Remote=new MemoryStream();
+        public int Blocks, LoseReceipt, Reopens, Removed;
+        public bool FailVerify, DropWhenWriting, ChangeAfterHash;
+        public Reply Inspect(Board device,string path)
+        {
+            if(Offline) return new Reply(1,"offline");
+            if(ChangeAfterHash) Id="72";
+            using(var hash=SHA256.Create())
+            {
+                var digest=BitConverter.ToString(hash.ComputeHash(Remote.GetBuffer(),0,(int)Remote.Length)).Replace("-","").ToLowerInvariant();
+                return new Reply(0,Remote.Length+"\r\n"+(FailVerify?new string('0',64):digest)+"  "+path);
+            }
+        }
+        public Reply AppendBlock(Board device,string path,string folder)
+        {
+            if(device.Route!=Id || Offline) throw new Exception("Unbound upload");
+            var bytes=File.ReadAllBytes(Path.Combine(folder,"block.bin"));
+            Remote.Write(bytes,0,bytes.Length);
+            if(++Blocks==LoseReceipt)
+            {
+                Offline=DropWhenWriting;
+                return new Reply(1,"","write failed: closed");
+            }
+            return new Reply(0,Remote.Length.ToString());
+        }
+        public Reply InstallFile(Board device,string path,string folder)
+        {
+            if(Remote.Length!=new FileInfo(Path.Combine(folder,"package.apk")).Length)
+                throw new Exception("Incomplete install");
+            return Install(device.Prefix,folder);
+        }
+        public void Remove(Board device,string path)
+        {
+            Remote.SetLength(0);
+            Remote.Position=0;
+            Removed++;
+        }
         public static readonly string Ip=Client(2);
         public static readonly string Host=Client(1);
         public static readonly string PairAddress=Ip+":32001";
@@ -38,6 +77,13 @@ namespace RadarUsb
         public override Reply Adb(string args,int seconds)
         {
             if(args=="mdns services")return new Reply(0,"List of discovered mdns services\n"+Services);
+            if(args=="connect "+Key+"._adb-tls-connect._tcp")
+            {
+                Reopens++;
+                Offline=false;
+                Id="57";
+                return new Reply(0,"connected");
+            }
             if(args=="-t "+Id+" shell ip -4 -o addr show wlan0")return new Reply(0,"8: wlan0   inet "+LiveIp+"/24");
             if(args=="-t "+Id+" shell getprop service.adb.tls.port")return new Reply(0,LivePort);
             if(args=="connect "+Address)
@@ -132,8 +178,82 @@ namespace RadarUsb
             Check(fake.Connections==0 && fake.Pairs==0 && fake.Installs==0 && fake.Starts==0 && fake.Writes==0,"existing session discovery performs no writes");
         }
 
+        static void CheckSampleResume(Selection selection)
+        {
+            long size=new FileInfo(Path.Combine(selection.Folder,"package.apk")).Length;
+            if(size>256L*1024*1024) return;
+            int blocks=(int)((size+WifiTransfer.BlockSize-1)/WifiTransfer.BlockSize);
+            var fake=new FakeWifi{AsAlias=true,Services=FakeWifi.ConnectLine,LoseReceipt=Math.Max(1,blocks/2)};
+            var wifi=new Wireless(fake,fake.Nets);
+            var target=new Bridge(fake,wifi,wifi.Discover().Unique(false)).Detect(true);
+            var transfer=selection.Transfer;
+            try
+            {
+                Check(transfer.Upload(fake,target,selection.Folder,s=>{},null)!=null && transfer.Pending &&
+                    fake.Blocks==fake.LoseReceipt,"local APK interrupted at block "+fake.Blocks+" of "+blocks);
+                long from=-1;
+                var error=transfer.Upload(fake,target,selection.Folder,s=>{},(position,total)=>{if(from<0) from=position;});
+                Check(error==null && from==Math.Min(size,(long)fake.LoseReceipt*WifiTransfer.BlockSize) &&
+                    fake.Blocks==blocks && fake.Remote.Length==size && transfer.Sent==size && fake.Installs==0,
+                    "local APK resumed at "+from+" bytes and SHA-256 verified "+size+" bytes without installation");
+            }
+            finally { transfer.Discard(); fake.Remote.Dispose(); }
+        }
+
+        static void TransferTests()
+        {
+            string sample=Path.GetFullPath(@"work\resume.apk");
+            byte[] bytes=new byte[WifiTransfer.BlockSize*3+43];
+            new Random(19).NextBytes(bytes);
+            File.WriteAllBytes(sample,bytes);
+            var fake=new FakeWifi{AsAlias=true,Services=FakeWifi.ConnectLine,LoseReceipt=2};
+            var wifi=new Wireless(fake,fake.Nets);
+            var bridge=new Bridge(fake,wifi,wifi.Discover().Unique(false));
+            Board original=bridge.Detect(true);
+            using(var chosen=new Selection(sample,fake))
+            {
+                Check(!bridge.Install(original,chosen,s=>{}).Ok && chosen.Transfer.Pending &&
+                    chosen.Transfer.Sent==WifiTransfer.BlockSize && fake.Installs==0,"lost block receipt pauses before submitting");
+                fake.Id="53";
+                Check(!bridge.Install(original,chosen,s=>{}).Ok && fake.Blocks==2,"stale route cannot write another block");
+                var current=wifi.Discover();
+                var endpoint=Panel.OriginalService(current,original);
+                var rebound=new Bridge(fake,wifi,endpoint);
+                var target=rebound.Detect(true);
+                Check(original.SamePair(target) && !original.Same(target),"same service needs new route binding");
+                fake.AnotherSession=true;
+                Check(Panel.OriginalService(wifi.Discover(),original)==null,"multiple authorized sessions never auto-reconnect");
+                fake.AnotherSession=false;
+                var other=new Board(Link.Ready,"adb-different._adb-tls-connect._tcp","7",original.Model,null,original.Address);
+                Check(Panel.OriginalService(current,other)==null && !original.SamePair(other),"foreign service on old IP rejected");
+                Check(!original.SamePair(new Board(Link.Ready,original.Serial,"7","different",null,original.Address)) &&
+                    !original.SamePair(new Board(Link.Ready,original.Serial,"7",original.Model,null,FakeWifi.PairAddress)),
+                    "different model or port rejected");
+                long first=-1;
+                var done=rebound.Install(target,chosen,s=>{},(n,total)=>{if(first<0) first=n;});
+                Check(done.Ok && first==2*WifiTransfer.BlockSize && fake.Blocks==4 && fake.Installs==1 &&
+                    !chosen.Transfer.Pending && fake.Removed==1,"verified prefix resumes without repeating unacknowledged block");
+                fake.FailVerify=true;
+                Check(!rebound.Install(target,chosen,s=>{}).Ok && !chosen.Transfer.Pending && fake.Installs==1,"bad final hash blocks install");
+                fake.LoseReceipt=fake.Blocks+1;
+                rebound.Install(target,chosen,s=>{});
+                int before=fake.Blocks;
+                Check(!rebound.Install(target,chosen,s=>{}).Ok && fake.Blocks==before && fake.Installs==1 &&
+                    !chosen.Transfer.Pending,"bad prefix discarded before any append");
+                fake.FailVerify=false;
+                fake.ChangeAfterHash=true;
+                Check(!rebound.Install(target,chosen,s=>{}).Ok && fake.Installs==1,"route changed after verification cannot install");
+                fake.ChangeAfterHash=false;
+                fake.Id=target.Route;
+                fake.InstallReply=new Reply(1,"","closed");
+                Check(rebound.Install(target,chosen,s=>{}).Title.Contains("未确认") && !chosen.Transfer.Pending &&
+                    fake.Installs==2 && fake.Starts==0,"missing install response never auto-retries or reports success");
+            }
+        }
+
         static void WirelessUnit(string sample)
         {
+            TransferTests();
             DirectSessions();
             var fake=new FakeWifi();
             var wifi=new Wireless(fake,fake.Nets);
@@ -295,8 +415,39 @@ namespace RadarUsb
             w.Close();
         }
 
+        static void ResumeUi(string sample)
+        {
+            var fake=new FakeWifi{Shared=true,AsAlias=true,Services=FakeWifi.ConnectLine,LoseReceipt=4,DropWhenWriting=true};
+            var ui=new Panel(()=>fake,fake.Nets);
+            var w=ui.View;
+            w.Opacity=0;w.ShowActivated=false;w.ShowInTaskbar=false;
+            Func<string,Button> btn=n=>(Button)w.FindName(n);
+            Func<string,string> label=n=>((TextBlock)w.FindName(n)).Text;
+            Action<string> click=n=>btn(n).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            w.Show();
+            Wait(()=>btn("LanMode").IsEnabled);
+            click("LanMode");
+            Wait(()=>btn("Connect").IsEnabled);
+            click("Connect");
+            Wait(()=>label("Connection").Contains("无线已连接") && btn("Choose").IsEnabled);
+            ui.SelectFile(sample);
+            Wait(()=>btn("Install").IsEnabled);
+            click("Install");
+            Wait(()=>label("Status").Contains("暂停") && !btn("Install").IsEnabled);
+            Check(fake.Installs==0 && label("Filename")==Path.GetFileName(sample),"interruption keeps selected snapshot and reason");
+            Wait(()=>label("Status").Contains("已重新连接") && btn("Install").IsEnabled);
+            Check(fake.Reopens==1 && fake.Pairs==0 && fake.Connections==0 && fake.Installs==0 &&
+                btn("Install").Content.ToString()=="继续下载","recover only original service and wait for explicit resume");
+            Snap(w,"resume-ready",754,742);
+            click("Install");
+            Wait(()=>btn("Start").IsEnabled);
+            Check(fake.Blocks==4 && fake.Installs==1 && fake.Starts==0 && fake.Writes==0,"lost last receipt installs once on explicit resume");
+            w.Close();
+        }
+
         static void WirelessUi(string sample)
         {
+            ResumeUi(Path.GetFullPath(@"work\resume.apk"));
             QuickPairUi(sample);
             var fake=new FakeWifi{Services="",ListedDevices=""};
             var ui=new Panel(()=>fake,fake.Nets);

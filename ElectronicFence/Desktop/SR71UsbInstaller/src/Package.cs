@@ -45,6 +45,7 @@ namespace RadarUsb
     {
         public readonly string FileName, Folder;
         public readonly Release Version;
+        public readonly WifiTransfer Transfer = new WifiTransfer();
         FileStream held;
         public Selection(string source, ICommands tools)
         {
@@ -71,6 +72,7 @@ namespace RadarUsb
 
         public void Dispose()
         {
+            Transfer.Discard();
             if (held != null) { held.Dispose(); held = null; }
             try
             {

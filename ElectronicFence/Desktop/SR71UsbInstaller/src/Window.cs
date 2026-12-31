@@ -89,6 +89,7 @@ namespace RadarUsb
             Label("TargetCaption").Text = canStart ? "本次安装版本" : "待安装版本";
             choose.IsEnabled = !busy && tools != null;
             install.IsEnabled = !busy && board.Ready && selected != null && !canStart;
+            install.Content = selected!=null && selected.Transfer.Pending ? "继续下载" : "一键下载";
             install.Visibility = canStart ? Visibility.Collapsed : Visibility.Visible;
             start.Visibility = canStart ? Visibility.Visible : Visibility.Collapsed;
             start.IsEnabled = !busy && canStart;
@@ -141,6 +142,7 @@ namespace RadarUsb
 
         void ClearFile()
         {
+            recoverDownload=false;
             if (selected != null) selected.Dispose();
             selected = null;
             selectedFor = null;
@@ -225,7 +227,10 @@ namespace RadarUsb
                     if(manual) return;
                     var wireless=network;
                     var results=await Task.Run(()=>{lock(wire)return wireless.Discover();});
-                    if(!closed && stamp==epoch) ShowDiscovered(results);
+                    if(closed || stamp!=epoch) return;
+                    var previousTarget=Recovering;
+                    if(previousTarget!=null) await CheckRecovery(wireless,results,previousTarget,stamp);
+                    else ShowDiscovered(results);
                     return;
                 }
                 Board previous = board;
@@ -282,12 +287,24 @@ namespace RadarUsb
         {
             if (busy || selected == null || !board.Same(selectedFor) || verified != null) return;
             Board target = board;
+            recoverDownload=target.Paired;
             Working("正在准备下载");
             try
             {
                 var result = await Task.Run(() => {
                     lock (wire)
-                        return bridge.Install(target, selected, title => View.Dispatcher.Invoke(() => Label("Status").Text = title));
+                        return bridge.Install(target, selected,
+                            title => View.Dispatcher.Invoke(() => {
+                                Label("Status").Text=title;
+                                if(selected.Transfer.Pending && selected.Transfer.Size>0 && selected.Transfer.Sent==selected.Transfer.Size)
+                                    Label("Detail").Text="请保持连接，等待安卓板返回结果。";
+                            }),
+                            (sent,size) => View.Dispatcher.Invoke(() => {
+                                progress.IsIndeterminate=false;
+                                Message("正在无线传输 · "+(sent*100/size)+"%",
+                                    String.Format("已传 {0:0.0} / {1:0.0} MiB，校验通过后才会安装。",sent/1048576.0,size/1048576.0),
+                                    false,(int)(sent*100/size));
+                            }));
                 });
                 showResult = true;
                 if (result.Ok)
@@ -298,7 +315,8 @@ namespace RadarUsb
                     selectedFor = null;
                     Display(verified);
                 }
-                Message(result.Title, result.Detail, !result.Ok, result.Ok ? 100 : 0);
+                Message(result.Title, result.Detail, !result.Ok, result.Ok ? 100 :
+                    selected.Transfer.Pending ? selected.Transfer.Percentage : 0);
             }
             catch (Exception ex) { Error("未确认安装结果", "请核对设备和板上版本。" + ex.Message); }
             finally { Complete(); }

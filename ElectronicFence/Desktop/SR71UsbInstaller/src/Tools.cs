@@ -27,7 +27,7 @@ namespace RadarUsb
     }
 
     // No shell. Endpoints are parsed IPv4/port pairs. Pairing codes go to stdin only.
-    internal sealed class Tools : ICommands
+    internal sealed partial class Tools : ICommands, IWifiFiles
     {
         readonly string folder;
         static readonly string[] Parts = { "adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll", "aapt2.exe",

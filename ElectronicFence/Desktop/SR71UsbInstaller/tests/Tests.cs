@@ -221,7 +221,10 @@ namespace RadarUsb
                 foreach(string file in args.Where(a=>a!="--check-usb"))
                 {
                     using(var selection=new Selection(file,tools))
+                    {
                         Check(selection.Version.Code>0,"APK read only: "+selection.Version.Display);
+                        CheckSampleResume(selection);
+                    }
                 }
                 if (args.Contains("--check-usb"))
                 {

@@ -18,6 +18,12 @@ namespace RadarUsb
         public bool Ready { get { return State == Link.Ready; } }
         public bool Same(Board other)
         { return Ready && other != null && other.Ready && Serial == other.Serial && Route == other.Route && Address == other.Address; }
+        public bool Paired { get { return Ready && Wifi && Regex.IsMatch(Serial,@"\Aadb-[A-Za-z0-9_-]+\._adb-tls-connect\._tcp\.?\z"); } }
+        public bool SamePair(Board other)
+        {
+            return Paired && other!=null && other.Paired && Address==other.Address && Model==other.Model &&
+                String.Equals(Serial.TrimEnd('.'),other.Serial.TrimEnd('.'),StringComparison.OrdinalIgnoreCase);
+        }
         public string Prefix { get { return "-t " + Route + " "; } }
         public string Title
         {
@@ -124,7 +130,8 @@ namespace RadarUsb
 
         internal static Outcome Explain(Reply r)
         {
-            if (r.Code == -1 || r.Has("offline") || r.Has("disconnect") || r.Has("closed") || r.Has("not found") || r.Has("no devices"))
+            if (r.Code == -1 || r.Has("offline") || r.Has("disconnect") || r.Has("closed") || r.Has("not found") || r.Has("no devices") ||
+                r.Has("write failed") || r.Has("read failed") || r.Has("reset by peer") || r.Has("broken pipe") || r.Has("protocol fault"))
                 return new Outcome("安装结果未确认", "连接中断或超时。请重新连接并核对板上版本，不要连续重复安装。");
             if (r.Has("UPDATE_INCOMPATIBLE") || r.Has("signatures do not match") || r.Has("SHARED_USER_INCOMPATIBLE"))
                 return new Outcome("安卓系统拒绝覆盖", "安装包与板上应用的签名不兼容。原程序已保留，请选择同来源的安装包。");
@@ -137,13 +144,30 @@ namespace RadarUsb
             return new Outcome("安装未成功", "请检查安卓板提示、设备连接和安装包。" + (tag == "" ? "" : "  " + tag));
         }
 
-        public Outcome Install(Board target, Selection selected, Action<string> phase)
+        public Outcome Install(Board target, Selection selected, Action<string> phase, Action<long,long> progress=null)
         {
             if (selected == null) return new Outcome("未选择安装包", "请先选择 SR71Radar 文件。");
             phase(target.Wifi ? "正在核对无线连接" : "正在核对 USB 连接");
-            if (!target.Same(Detect(false))) return Changed();
-            phase(target.Wifi ? "正在传输并安装，请保持网络连接" : "正在传输并安装，请勿拔线");
-            var reply = tools.Install(target.Prefix, selected.Folder);
+            Reply reply;
+            if (target.Wifi)
+            {
+                var transfer=selected.Transfer;
+                if (!target.Same(Detect(false))) return Changed();
+                var failed=transfer.Upload((IWifiFiles)tools,target,selected.Folder,phase,progress);
+                if (failed!=null) return failed;
+                if (!target.Same(Detect(false))) return Changed();
+                phase("校验通过，正在安装");
+                reply=transfer.Submit(selected.Folder);
+                if (!reply.Has("INSTALL_") && !reply.Has("Failure [") &&
+                    (reply.Code!=0 || !Regex.IsMatch(reply.Out,@"(?m)^\s*Success\s*$")))
+                    return new Outcome("安装结果未确认","已发送安装请求，但未收到明确结果。请核对板上状态，勿重复下载。");
+            }
+            else
+            {
+                if (!target.Same(Detect(false))) return Changed();
+                phase("正在传输并安装，请勿拔线");
+                reply=tools.Install(target.Prefix, selected.Folder);
+            }
             if (reply.Code != 0 || !Regex.IsMatch(reply.Out, @"(?m)^\s*Success\s*$") || reply.Has("Failure ["))
                 return Explain(reply);
             phase("正在核对板上版本");
