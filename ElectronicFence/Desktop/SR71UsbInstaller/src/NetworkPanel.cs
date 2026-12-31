@@ -200,7 +200,7 @@ namespace RadarUsb
             bool dialog=result.Services.Any(x=>x.Pairing);
             string state=next!=null ? (next.Pairing?"pair":"connect")+next.Address+"|"+next.Alias+"|"+next.LiveRoute :
                 pairedIp.Length!=0?"paired":multiple?(dialog?"manyPair":"many"):
-                result.Networks.Length==0?"noNetwork":"search";
+                result.Networks.Length==0?"noNetwork":result.HasIpSession?"ipOnly":"search";
             if(screenState==state) return;
             screenState=state;
             candidate=next;
@@ -218,7 +218,7 @@ namespace RadarUsb
             else if(next!=null && next.LiveRoute!=null)
             {
                 title="已找到授权过的屏幕";
-                hint="已授权连接  ·  "+next.Address;
+                hint="无线配对连接  ·  "+next.Address;
                 prompt="点击「连接屏幕」，即可调整方向或下载程序。";
                 tip="无需再次输入配对码。";
             }
@@ -232,9 +232,16 @@ namespace RadarUsb
             else if(pairedIp.Length!=0)
             {
                 title="配对成功，正在等待屏幕";
-                hint="请在屏幕上保持无线调试开启。";
+                hint="若一直未连接，请在屏幕上关掉再打开无线调试。";
                 prompt="找到刚配对的屏幕后，请点「连接屏幕」。";
                 tip="无需再次配对。长时间未找到时，请检查网络或改用 USB。";
+            }
+            else if(state=="ipOnly")
+            {
+                title="仅检测到 IP 连接，等待无线配对";
+                hint="已配对过的屏幕，请关掉再打开「无线调试」。";
+                prompt="首次使用，请在屏幕上点「使用配对码配对设备」。";
+                tip="检测到配对连接后会显示「连接屏幕」。";
             }
             else if(multiple)
             {
@@ -291,7 +298,7 @@ namespace RadarUsb
                 });
                 if(paired && result==null)
                 {
-                    ResetForm(manual);
+                    ResetForm(false);
                     pairedIp=Endpoint.Parse(input,true).Ip;
                 }
                 if(result==null)

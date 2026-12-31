@@ -70,7 +70,7 @@ namespace RadarUsb
             Check(!ignored.Ok && first.Same(ignored.Current),"unchanged actual angle cannot pass");
             f.IgnoreTurn=false;f.SwapAfterWrite=true;f.Writes=0;
             Check(!bridge.Rotate(b,first,null).Ok && f.Writes==1,"no second write or rollback on another screen");
-            var wifi=new FakeWifi();
+            var wifi=new FakeWifi{AsAlias=true};
             var radio=new Wireless(wifi,wifi.Nets);
             var link=new Bridge(wifi,radio,radio.Discover().Unique(false));
             var connected=link.Detect(false);

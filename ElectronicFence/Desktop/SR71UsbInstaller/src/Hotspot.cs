@@ -84,10 +84,9 @@ namespace RadarUsb
         }
         public bool Matches(string serial)
         {
-            // A live IP transport must match its literal serial. A live TLS alias
-            // must never fall through to a different transport at the same address.
-            return ((LiveRoute==null || Alias.Length==0) && serial==Address) || (Alias.Length!=0 &&
-                String.Equals(serial.TrimEnd('.'),Alias,StringComparison.OrdinalIgnoreCase));
+            // Only an explicitly entered IP may select a numeric serial.
+            return Alias.Length==0 ? serial==Address :
+                String.Equals(serial.TrimEnd('.'),Alias,StringComparison.OrdinalIgnoreCase);
         }
         internal static Endpoint FromSession(string address,string alias,string route)
         {
@@ -102,6 +101,7 @@ namespace RadarUsb
         public readonly WifiNetwork[] Networks;
         public readonly List<Endpoint> Services=new List<Endpoint>();
         public bool AmbiguousSessions;
+        public bool HasIpSession;
         public Discovery(WifiNetwork[] networks, string output)
         {
             Networks=networks;
@@ -142,7 +142,8 @@ namespace RadarUsb
             if(nets.Length==0) return new Discovery(nets,"");
             var reply=tools.Adb("mdns services",6);
             var result=new Discovery(nets,reply.Code==0?reply.Out:"");
-            if(result.Services.Count==0) ExistingSessions(result);
+            // Even with mDNS, bind to the paired service, not an IP transport for the same board.
+            ExistingSessions(result);
             return result;
         }
 
@@ -165,15 +166,20 @@ namespace RadarUsb
                     aliasRoute=route;
                     continue;
                 }
-                var direct=Endpoint.FromSession(serial,"",route);
+                var direct=Endpoint.Parse(serial,false);
                 if(direct!=null && direct.Address==serial && direct.Local(result.Networks))
-                    result.Services.Add(direct);
+                    result.HasIpSession=true;
             }
             if(alias==null) return;
+            int advertised=result.Services.FindIndex(e=>!e.Pairing && e.Matches(alias));
+            if(advertised>=0)
+            {
+                var entry=result.Services[advertised];
+                result.Services[advertised]=Endpoint.FromSession(entry.Address,alias,aliasRoute);
+                return;
+            }
             var named=NamedSession(result.Networks,alias,aliasRoute);
-            // When both names refer to the same endpoint, keep the pinned IP route.
-            if(named!=null && !result.Services.Any(e=>e.Address==named.Address))
-                result.Services.Add(named);
+            if(named!=null) result.Services.Add(named);
         }
 
         Endpoint NamedSession(WifiNetwork[] nets, string alias, string route)
@@ -232,12 +238,12 @@ namespace RadarUsb
                 for(int retry=0; retry<7 && ep==null && watch.ElapsedMilliseconds<5500; ++retry)
                 {
                     if(retry!=0) Thread.Sleep(550);
-                    ep=Discover().Unique(false,ip);
+                    var candidate=Discover().Unique(false,ip);
+                    if(candidate!=null && candidate.LiveRoute!=null) ep=candidate;
                 }
                 if(ep==null)
                 {
-                    message=suggested!=null?"配对成功，正在等待屏幕。请保持无线调试开启，出现「连接屏幕」后点击即可。":
-                        "配对成功。请返回板上「无线调试」主页，填写该页的 IP 地址和端口，再点「连接屏幕」。";
+                    message="配对成功。请在板上「无线调试」主页关掉再打开无线调试，等待配对连接出现。";
                     return null;
                 }
             }
@@ -245,18 +251,23 @@ namespace RadarUsb
             {
                 if(announced.Services.Any(x=>x.Pairing && x.Address==ep.Address))
                 { message="这是配对端口。请填写「无线调试」主页上的连接地址。"; return null; }
-                ep=announced.Services.FirstOrDefault(x=>!x.Pairing && x.Address==ep.Address)??ep;
+                if(suggested!=null) ep=suggested;
             }
 
             if(!IsLocal(ep))
             { message="网络连接已变化。请确认电脑和安卓屏幕仍在同一网络后重试。"; return null; }
             if(ep.LiveRoute!=null) { message=""; return ep; }
+            if(suggested!=null || pairing)
+            {
+                message="尚未建立配对连接。已配对时请关掉再打开无线调试，首次使用请打开配对码弹窗。";
+                return null;
+            }
+            // Numeric connect is only for Advanced > manual connection.
             var connected=tools.Adb("connect "+ep.Address,15);
             // Some adb versions print failures with a successful exit code. The caller also checks devices -l.
             if(connected.Code!=0 || !Regex.IsMatch(connected.All,@"(?im)^(?:already )?connected to "+Regex.Escape(ep.Address)+@"\s*$"))
             {
-                message=suggested!=null ? (paired?"已配对，暂时连不上。请保持无线调试开启，稍后点「连接屏幕」。":"暂时连不上。首次连接请在屏幕点「使用配对码配对设备」。"):
-                    (paired?"配对已完成。":"")+"连接失败。请检查主页端口和授权。若热点隔离设备，改用电脑热点或 USB。";
+                message="手动连接失败。请检查无线调试主页端口和授权。";
                 return null;
             }
             message="";

@@ -32,6 +32,7 @@ namespace RadarUsb
         {
             if(address!=PairAddress || code.Length!=6)throw new Exception("Wrong pairing endpoint");
             Pairs++;
+            if(PairOK) AsAlias=true;
             return new Reply(0,PairOK ? "Enter pairing code: Successfully paired to "+address : "Failed: incorrect password");
         }
         public override Reply Adb(string args,int seconds)
@@ -42,7 +43,7 @@ namespace RadarUsb
             if(args=="connect "+Address)
             {
                 Connections++;
-                if(ConnectOK && ListedDevices=="") ListedDevices=null;
+                if(ConnectOK && ListedDevices=="") { ListedDevices=null; AsAlias=false; }
                 return new Reply(0,ConnectOK?"already connected to "+Address:"not connected to "+Address);
             }
             if(args=="devices -l")
@@ -86,27 +87,42 @@ namespace RadarUsb
             fake.ListedDevices=invalid;
             Check(wifi.Discover().Services.Count==0,"ignore unrelated, offline, unauthorized and invalid IP transports");
             fake.ListedDevices=invalid+"\r\n"+direct;
-            var live=wifi.Discover().Suggested("");
-            Check(live!=null && live.Address==ip && live.LiveRoute==fake.Id && !live.Pairing,"discover existing direct IP transport without mDNS");
+            var onlyIp=wifi.Discover();
+            Check(onlyIp.HasIpSession && onlyIp.Suggested("")==null,"IP transport alone cannot become an automatic candidate");
             string msg;
             bool paired;
+            fake.Services=FakeWifi.ConnectLine;
+            var announced=wifi.Discover().Suggested("");
+            Check(announced.LiveRoute==null && wifi.Open(announced.Address,false,"",out msg,out paired,announced)==null &&
+                fake.Connections==0,"an advertisement without a paired transport never triggers numeric connect");
+            fake.Services="";
+            fake.ListedDevices=direct+"\n"+other;
+            Check(wifi.Discover().Suggested("")==null,"never select an unrelated direct transport");
+            fake.LivePort="5555";
+            direct=direct.Replace("transport_id:42","transport_id:13");
+            fake.ListedDevices=direct+"\n"+alias;
+            var live=wifi.Discover().Suggested("");
+            Check(live!=null && live.LiveRoute==fake.Id && live.Address==ip && live.Alias.Length!=0,
+                "paired service wins over IP for same board even without broadcasts");
             var ep=wifi.Open(ip,false,"",out msg,out paired,live);
             var link=new Bridge(fake,wifi,ep);
             var board=link.Detect(true);
-            Check(ep!=null && board.Ready && board.Serial==ip && board.Route==fake.Id && board.Current!=null,
-                "reuse IP transport and read version without connect or pair");
-            fake.ListedDevices=direct.Replace("transport_id:42","transport_id:55");
-            Check(!link.Detect(false).Ready && wifi.Open(ip,false,"",out msg,out paired,live)==null,"recheck transport ID even at unchanged IP");
-            fake.ListedDevices=other;
-            Check(!link.Detect(false).Ready && wifi.Discover().Suggested("").Address==FakeWifi.Client(3)+":37115","different IP never inherits binding, support arbitrary port");
-            fake.ListedDevices=direct+"\n"+other;
-            Check(wifi.Discover().Suggested("")==null && wifi.Open(ip,false,"",out msg,out paired,live)==null,"second live IP before click cancels selection");
-            fake.ListedDevices=direct+"\n"+alias;
-            Check(wifi.Discover().Suggested("")==null,"named and direct connections to distinct endpoints require selection");
-            fake.LivePort="5555";
-            Check(wifi.Discover().Suggested("").Alias=="" && link.Detect(false).Ready,"deduplicate two names of one endpoint");
+            Check(board.Ready && board.Serial.StartsWith(FakeWifi.Key) && board.Route==fake.Id && board.Current!=null,
+                "version check uses only the previously paired route");
+            fake.Services=FakeWifi.ConnectLine.Replace(FakeWifi.Address,ip);
+            var republished=wifi.Discover().Suggested("");
+            Check(republished.LiveRoute==fake.Id && republished.Alias==live.Alias &&
+                wifi.Open(ip,false,"",out msg,out paired,republished).LiveRoute==fake.Id,
+                "mDNS and an existing IP never override the authorized service");
+            fake.ListedDevices=direct+"\n"+alias.Replace("transport_id:42","transport_id:55");
+            Check(!link.Detect(false).Ready && wifi.Open(ip,false,"",out msg,out paired,live)==null,
+                "unchanged IP and alias cannot mask a new transport ID");
+            fake.ListedDevices=direct;
+            Check(!link.Detect(false).Ready && wifi.Open(ip,false,"",out msg,out paired,live)==null,
+                "no silent IP fallback if the paired service drops before clicking");
+            fake.Services="";
             fake.ListedDevices=alias;
-            Check(!link.Detect(false).Ready,"alias cannot inherit direct binding");
+            Check(link.Detect(false).Ready,"IP route removal leaves paired service intact");
             fake.ListedDevices=direct;
             fake.Services=FakeWifi.Both;
             Check(wifi.Discover().Suggested("").Pairing,"pairing dialog still wins over connected IP");
@@ -155,11 +171,11 @@ namespace RadarUsb
             Check(wifi.Discover().Unique(false)==null,"ambiguous address not auto-selected");
             var bridge=new Bridge(fake,wifi,ep);
             Board device=bridge.Detect(true);
-            Check(device.Ready && device.Wifi && device.Serial==FakeWifi.Address && device.Route==fake.Id,"ignore simultaneous USB and foreign Wi-Fi");
+            Check(device.Ready && device.Wifi && device.Serial.StartsWith(FakeWifi.Key) && device.Route==fake.Id,"ignore simultaneous USB and foreign Wi-Fi");
             Check(!device.Same(new Board(Link.Ready,device.Serial,device.Route)),"isolate USB and hotspot sessions");
-            fake.AsAlias=true;
-            Check(bridge.Detect(false).Ready,"name-based TLS transport");
             fake.AsAlias=false;
+            Check(!bridge.Detect(false).Ready,"paired connection cannot switch to raw IP");
+            fake.AsAlias=true;
             using(var chosen=new Selection(sample,fake))
             {
                 fake.ApActive=false;
@@ -232,7 +248,7 @@ namespace RadarUsb
             pin.Password=new string('0',6);
             click("Connect");
             Wait(()=>btn("Choose").IsEnabled);
-            Check(fake.Pairs==1 && fake.Connections==1 && pin.Password.Length==0 && !pin.IsVisible,"pairing code cleared");
+            Check(fake.Pairs==1 && fake.Connections==0 && pin.Password.Length==0 && !pin.IsVisible,"pairing code cleared");
             ui.SelectFile(sample);
             Wait(()=>btn("Install").IsEnabled);
             Snap(w,"wifi-ready",754,685);
@@ -249,7 +265,7 @@ namespace RadarUsb
             Wait(()=>btn("Connect").IsEnabled);
             Check(!input.IsVisible && !pin.IsVisible && btn("Connect").Content.ToString()=="连接屏幕","known screen requires no typed configuration");
             click("Connect");Wait(()=>btn("Choose").IsEnabled);
-            Check(fake.Pairs==1 && fake.Connections==2,"return already paired without new code");
+            Check(fake.Pairs==1 && fake.Connections==0,"return already paired without new code");
             fake.ApActive=false;
             click("Retry");
             Wait(()=>!btn("Connect").IsEnabled);
@@ -265,7 +281,7 @@ namespace RadarUsb
             pin.Password=new string('0',6);
             Snap(w,"phone-code",754,793);
             click("Connect");Wait(()=>btn("Choose").IsEnabled);
-            Check(fake.Pairs==2 && fake.Connections==3,"pair over shared mobile hotspot");
+            Check(fake.Pairs==2 && fake.Connections==0,"pair over shared mobile hotspot");
             ui.SelectFile(sample);
             Wait(()=>btn("Install").IsEnabled);
             click("Install");Wait(()=>btn("Choose").IsEnabled);
@@ -275,7 +291,7 @@ namespace RadarUsb
             click("WifiMode");click("Advanced");input.Text=FakeWifi.Address;
             Check(input.IsVisible && btn("PairToggle").IsVisible,"manual entry only under advanced");
             click("Connect");Wait(()=>btn("Choose").IsEnabled);
-            Check(fake.Connections==3 && !btn("Start").IsEnabled,"reject upstream target in computer hotspot mode");
+            Check(fake.Connections==0 && !btn("Start").IsEnabled,"reject upstream target in computer hotspot mode");
             fake.Services="";fake.ListedDevices="";
             click("LanMode");click("Help");
             Wait(()=>label("Connection").Contains("自动查找"));
@@ -289,25 +305,29 @@ namespace RadarUsb
             click("Advanced");
             Check(pin.Password.Length==0 && input.Text=="" && !input.IsVisible && !pin.IsVisible,"leaving manual clears entered details");
             fake.ListedDevices=FakeWifi.Address+" device transport_id:42\n"+FakeWifi.Client(4)+":35555 device transport_id:300";
-            click("Retry");Wait(()=>label("Connection").Contains("多台"));
+            click("Retry");Wait(()=>label("Connection").Contains("仅检测到 IP"));
             Check(!btn("Connect").IsEnabled,"two existing IP devices do not enable automatic target selection");
             fake.ListedDevices="";
             click("Advanced");input.Text=FakeWifi.Address;click("Connect");
             Wait(()=>btn("Choose").IsEnabled);
-            Check(fake.Connections==4 && label("Connection").Contains("已授权"),"manual connect fallback on phone hotspot");
+            Check(fake.Connections==1 && label("Connection").Contains("已授权"),"manual connect fallback on phone hotspot");
             fake.Offline=true;click("Retry");
             Wait(()=>label("Connection").Contains("自动查找"));
             Check(!input.IsVisible && !btn("Install").IsEnabled && !btn("Start").IsEnabled,"disconnect returns to automatic discovery");
             fake.Offline=false;fake.Id="75";click("Retry");
+            Wait(()=>label("Connection").Contains("仅检测到 IP"));
+            Check(!btn("Connect").IsEnabled && !btn("Install").IsEnabled,"direct connection shows recovery instructions only");
+            Snap(w,"ip-wait",754,793);
+            fake.AsAlias=true;click("Retry");
             Wait(()=>btn("Connect").IsEnabled && label("Connection").Contains("授权过"));
-            Check(label("Hint").Contains(FakeWifi.Address) && !input.IsVisible && !pin.IsVisible,"rediscover IP session on phone hotspot without mDNS or pairing");
+            Check(label("Hint").Contains(FakeWifi.Address) && !input.IsVisible && !pin.IsVisible,"rediscover paired session on phone hotspot without mDNS or pairing");
             Snap(w,"phone-authorized",754,793);
             click("Connect");Wait(()=>label("Connection").Contains("无线已连接") && btn("Choose").IsEnabled);
-            Check(fake.Connections==4 && fake.Pairs==2 && !btn("Install").IsEnabled && !btn("Start").IsEnabled,
-                "rebind existing IP without reconnecting or inheriting install state");
+            Check(fake.Connections==1 && fake.Pairs==2 && !btn("Install").IsEnabled && !btn("Start").IsEnabled,
+                "rebind existing paired route without reconnecting or inheriting install state");
             fake.Id="76";click("Retry");
             Wait(()=>!label("Connection").Contains("无线已连接"));
-            Check(!btn("Install").IsEnabled && !btn("Start").IsEnabled,"changed IP route invalidates the active UI session");
+            Check(!btn("Install").IsEnabled && !btn("Start").IsEnabled,"changed paired route invalidates the active UI session");
             w.Close();
         }
     }
