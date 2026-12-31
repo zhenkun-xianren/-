@@ -4,9 +4,14 @@ param([Parameter(Mandatory=$true)][string]$Project,
       [string]$ExitKit=(Join-Path $PSScriptRoot '..\RadarExit151'))
 $ErrorActionPreference='Stop'
 & "$ExitKit\Prepare-UiTest.ps1" -Project $Project -Scratch $Scratch
-# Keep this preview on the isolated, hardware-free UI test copy.
-& "$PSScriptRoot\Apply-TargetControls.ps1" -Project $Scratch
 $src="$Scratch\app\src\main\java\com\sr71\radar"
+# A 1.5.2 board build already contains the feature. Keep the 1.5.1 preview entry as well.
+if (!(Test-Path -LiteralPath "$src\TargetSelection.kt")) {
+    & "$PSScriptRoot\Apply-TargetControls.ps1" -Project $Scratch
+} elseif (!(Test-Path -LiteralPath "$src\RadarTargetPanel.kt") -or
+          ![IO.File]::ReadAllText("$src\MainActivity.kt").Contains('alarmSelection.candidates(')) {
+    throw 'Incomplete board project.'
+}
 $video="$src\VideoPane.kt"
 $body=[IO.File]::ReadAllText($video)
 if(!$body.Contains('this.url = url')){throw 'Unexpected video initialization'}

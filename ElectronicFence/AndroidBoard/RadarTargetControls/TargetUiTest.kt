@@ -47,6 +47,131 @@ class TargetUiTest {
     private fun target(id: Int, x: Double, y: Double, speed: Double) =
         Sr71Protocol.RadarTarget(id,x,y,speed,0.0,0,8.0,hypot(x,y),Math.toDegrees(kotlin.math.atan2(y,x)),speed)
 
+    @Test fun fourRadarInputsKeepTheirOwnLabelsAndRespectTheGreenSwitches() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val a = controller.get()
+        val root = a.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+        layout(root,1280,800)
+        val panel = nodes(root).filterIsInstance<RadarTargetPanel>().single()
+        val toggles = nodes(panel).filterIsInstance<ToggleButton>()
+        val people = toggles.single { it.text.toString().startsWith("检测人") }
+        val objects = toggles.single { it.text.toString().startsWith("检测物") }
+        val channels = listOf("front","rear","left","right").map { read(a,it)!! }
+        val switches = read(a,"switchButtons") as Map<*,*>
+        val displays = read(a,"showButtons") as Map<*,*>
+        val input = MainActivity::class.java.getDeclaredMethod("handleFrame",LongArray::class.java)
+            .apply { isAccessible = true }
+        val tick = MainActivity::class.java.getDeclaredMethod("tickImpl").apply { isAccessible = true }
+        val mb = ModbusSlave(dev = "offline")
+        val ppi = PpiMaster(dev = "offline")
+        val board = BoardMaster(dev = "offline")
+        put(a,"modbus",mb)
+        put(a,"ppi",ppi)
+        put(a,"board",board)
+        val radar = read(a,"radar") as RadarHudView
+        val registerIndex = listOf(2,3,10,11)
+        val hwZone = Sr71Protocol.RegionState(5,0,1.0,2.0,6.0,-2.0)
+        var cycle = 1
+        fun send(sensor: Int, type: Int, payload: ByteArray) {
+            val ret = LongArray(12)
+            ret[0] = Sr71Protocol.msgId(type,sensor).toLong()
+            ret[3] = 8L
+            payload.forEachIndexed { i, value -> ret[i+4] = value.toLong() and 255L }
+            input.invoke(a,ret)
+        }
+        fun feed(sensor: Int, speedQuarters: Int) {
+            val channel = channels[sensor-1]
+            put(channel,"regionState",hwZone)
+            put(channel,"regionAppliedSeq",1)
+            val data = ByteArray(8)
+            data[0] = 7 // Deliberately reuse the same object ID on all four radars.
+            Sr71Protocol.insertSignal(data,19,13,5000L + 10L * sensor)
+            Sr71Protocol.insertSignal(data,24,11,1024)
+            Sr71Protocol.insertSignal(data,46,10,512L + speedQuarters)
+            Sr71Protocol.insertSignal(data,53,9,256)
+            send(sensor,Sr71Protocol.MSG_OBJ_GENERAL,data)
+            val status = ByteArray(8)
+            status[0] = 1
+            Sr71Protocol.insertSignal(status,16,16,(cycle++).toLong())
+            send(sensor,Sr71Protocol.MSG_OBJ_STATUS,status)
+        }
+        fun checkLevels(vararg levels: Int) {
+            tick.invoke(a)
+            assertEquals(levels.toList(),registerIndex.map { mb.regs[it] })
+            val max = levels.maxOrNull()!!
+            assertEquals(max,read(a,"radarLevel"))
+            assertEquals(max,read(a,"alarmLevel"))
+            assertEquals(PpiProtocol.maskForAlarm(max),read(ppi,"wantMask"))
+            if (max == 0) assertEquals(0,read(board,"wantMask"))
+        }
+        feed(1,4)
+        feed(2,0)
+        feed(3,4)
+        feed(4,12)
+        checkLevels(2,2,2,2)
+        assertEquals(4,mb.regs[4])
+        people.performClick()
+        checkLevels(0,2,0,2)
+        assertEquals(2.0,read(a,"radarNearest") as Double,0.001)
+        assertEquals(4,mb.regs[4])
+        assertEquals(100,mb.regs[0])
+        assertEquals(1,radar.targets.size)
+        assertTrue(radar.intruderIds.isEmpty())
+        (displays[channels[2]] as Button).performClick()
+        checkLevels(0,2,0,2)
+        assertEquals(3.0,radar.targets.single().range,0.001)
+        assertEquals(Sr71Analysis.LABEL_PERSON,radar.labels[7]?.first)
+        objects.performClick()
+        checkLevels(0,0,0,0)
+        assertEquals(4,mb.regs[4])
+        people.performClick()
+        checkLevels(2,0,2,0)
+        (switches[channels[2]] as Button).performClick()
+        checkLevels(2,0,0,0)
+        assertTrue(radar.targets.isEmpty())
+        feed(3,4)
+        checkLevels(2,0,0,0)
+        objects.performClick()
+        checkLevels(2,2,0,2)
+        put(channels[0],"lastFrameTs",System.currentTimeMillis()-5000)
+        checkLevels(0,2,0,2)
+        (switches[channels[2]] as Button).performClick()
+        feed(3,0)
+        people.performClick()
+        checkLevels(0,2,2,2)
+        put(channels[2],"lastProcessTs",System.currentTimeMillis())
+        feed(3,4)
+        checkLevels(0,2,0,2)
+        assertEquals(Sr71Analysis.LABEL_PERSON,radar.labels[7]?.first)
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun videoFullScreenAndRestoreKeepSwitchesAndExit() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val a = controller.get()
+        val root = a.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+        val panel = nodes(root).filterIsInstance<RadarTargetPanel>().single()
+        nodes(panel).filterIsInstance<ToggleButton>().first().performClick()
+        val toggle = MainActivity::class.java.getDeclaredMethod("toggleVideoFull",VideoPane::class.java)
+            .apply { isAccessible = true }
+        val column = read(a,"rightCol") as ViewGroup
+        for (name in listOf("videoFront","videoRear")) {
+            val pane = read(a,name) as VideoPane
+            toggle.invoke(a,pane)
+            assertTrue(pane.isFullscreen)
+            toggle.invoke(a,pane)
+            layout(root,1280,800)
+            assertFalse(pane.isFullscreen)
+            assertSame(pane,column.getChildAt(if (name == "videoFront") 0 else 2))
+            assertSame(panel,column.getChildAt(3))
+            assertEquals(452,pane.width)
+            assertEquals(254,pane.height)
+            assertEquals(TargetSelection(false,true),panel.selection)
+            assertTrue(nodes(root).filterIsInstance<Button>().single { it.text == "退出" }.isShown)
+        }
+        controller.pause().stop().destroy()
+    }
+
     @Test fun independentButtonsKeepEveryTargetVisible() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val a = controller.get()
