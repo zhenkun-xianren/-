@@ -26,7 +26,7 @@ class BoardLabelsTest {
     @Test fun lateJoinUsesBoardResultAndDurationCanChangeOnSameCycle() {
         val out = ByteArrayOutputStream()
         reader.requestLabels(out)
-        assertArrayEquals(byteArrayOf(0x76), out.toByteArray())
+        assertArrayEquals(byteArrayOf(0x76,0x77), out.toByteArray())
         val f = read(100)
         assertEquals(listOf(3), f.online)
         assertEquals(1, f.points.single().kind)
@@ -49,7 +49,26 @@ class BoardLabelsTest {
         assertEquals(2, read(200, tag = 2).points.single().kind)
     }
 
-    @Test(expected = IllegalArgumentException::class) fun invalidTag() { read(0, tag = 4) }
+    @Test fun positionMotionAndContinuousStopAreDistinct() {
+        val motion = read(0,hold=255,tag=4)
+        assertTrue(motion.points.single().positionMotion)
+        assertFalse(motion.points.single().held)
+        assertEquals(1,motion.points.single().kind)
+        assertTrue(motion.asJson().contains(",1,false,true]"))
+        val stop = read(100,hold=255,tag=3)
+        assertTrue(stop.points.single().held)
+        assertFalse(stop.points.single().positionMotion)
+        assertEquals(255,stop.boardHold)
+    }
+
+    @Test fun nearbyReturnIsAnExplicitDisplayOnlyTag() {
+        val f=read(0,hold=255,tag=5)
+        assertEquals(1,f.points.single().kind)
+        assertTrue(f.points.single().returned)
+        assertTrue(f.asJson().contains(",1,false,false,true]"))
+    }
+    @Test(expected = IllegalArgumentException::class) fun invalidTag() { read(0, tag = 6) }
+    @Test(expected = IllegalArgumentException::class) fun invalidReturn() { read(0, tag = 5) }
     @Test(expected = IllegalArgumentException::class) fun invalidDuration() { read(0, hold = 4) }
     @Test(expected = IllegalArgumentException::class) fun invalidHold() { read(0, hold = 0) }
 }

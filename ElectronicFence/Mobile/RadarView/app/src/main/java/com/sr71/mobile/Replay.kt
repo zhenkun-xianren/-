@@ -6,7 +6,12 @@ import java.io.InputStream
 // All values in the WebView payload are numbers or booleans decoded from fixed-size fields.
 fun FrameReader.Frame.asJson(): String {
     val rows = points.joinToString(",") {
-        val extra = if (boardHold == null) "" else ",${it.held}"
+        val extra = when {
+            boardHold == null -> ""
+            it.returned -> ",false,false,true"
+            it.positionMotion -> ",false,true"
+            else -> ",${it.held}"
+        }
         "[${it.sensor},${it.id},${it.x},${it.y},${it.speed},${it.kind}$extra]"
     }
     val sync = if (boardHold == null) "" else ""","boardHold":$boardHold"""

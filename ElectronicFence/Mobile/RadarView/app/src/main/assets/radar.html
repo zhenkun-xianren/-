@@ -225,7 +225,7 @@ function presentFrame(f){
   refresh();
  }
  // An extended display label must not create or suppress a vibration.
- const original=people.filter(p=>!p[6]);
+ const original=people.filter(p=>!p[6]&&!p[7]&&!p[8]);
  const notify=original.some(p=>!alertSeen.has(key(p))||now-alertSeen.get(key(p))>2400);
  for(let p of original)alertSeen.set(key(p),now);
  if(notify&&now-lastBuzz>800){
@@ -239,10 +239,13 @@ function inner(id,html){if($(id)._last!==html){$(id)._last=html;$(id).innerHTML=
 let listTouched=false;
 $('list').addEventListener('pointerdown',()=>{listTouched=true});
 for(let signal of ['pointerup','pointercancel'])window.addEventListener(signal,()=>{if(listTouched)setTimeout(()=>listTouched=false,120)});
-function kindName(p){return p[6]?'疑似人·暂留':kinds[p[5]]}
+function kindName(p){
+ if(p[8])return '疑似人·重现'
+ return p[6]?(frame?.boardHold===255?'疑似人·停留':'疑似人·暂留'):kinds[p[5]]
+}
 function refresh(){
  $('sync').hidden=frame?.boardHold==null;
- if(!$('sync').hidden)$('sync').textContent='板端同步 · '+(frame.boardHold?'静车优化 '+frame.boardHold+' 秒':'原判显示')+' · 报警制动按原判';
+ if(!$('sync').hidden)$('sync').textContent='板端同步 · '+(frame.boardHold===255?'静车持续跟踪':frame.boardHold?'静车优化 '+frame.boardHold+' 秒':'原判显示')+' · 报警制动按原判';
  const liveView=source==='live',local=source==='local',incoming=!!remoteFrame;
  const live=frame?frame.ids.filter(s=>s>=base&&s<base+4):[],n=live.length,p=focusPoint();
  const blocked=liveView&&remoteFrame?.demo===true;
@@ -299,7 +302,7 @@ function draw(){
  const dot=(x,y,r,color)=>{c.beginPath();c.arc(x,y,r,0,2*pi);c.fillStyle=color;c.fill()};
  function text(t,x,y,size,col,align='center',weight=500){c.font=weight+' '+size+'px system-ui,"Microsoft YaHei"';c.textAlign=align;c.fillStyle=col;c.fillText(t,x,y)}
  function pill(t,x,y,color){
-  let w=t.includes('暂留')?158:112; x=Math.min(392-w,Math.max(8,x));y=Math.max(34,Math.min(y,254));
+  let w=/暂留|停留|重现/.test(t)?158:112; x=Math.min(392-w,Math.max(8,x));y=Math.max(34,Math.min(y,254));
   c.fillStyle='#050e18ef';c.strokeStyle=color;c.lineWidth=.9;c.beginPath();c.roundRect?c.roundRect(x,y,w,25,6):c.rect(x,y,w,25);c.fill();c.stroke();text(t,x+w/2,y+17,12,color)
  }
  for(let i=12;i<400;i+=20)for(let j=12;j<314;j+=20)dot(i,j,.7,'#183147');

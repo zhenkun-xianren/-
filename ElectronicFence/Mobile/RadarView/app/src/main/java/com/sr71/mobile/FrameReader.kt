@@ -8,7 +8,8 @@ import javax.crypto.spec.SecretKeySpec
 
 class FrameReader {
     data class Point(val sensor: Int, val id: Int, val x: Double, val y: Double, val speed: Double, val kind: Int,
-                     val held: Boolean = false)
+                     val held: Boolean = false, val positionMotion: Boolean = false,
+                     val returned: Boolean = false)
     data class Frame(val demo: Boolean, val online: List<Int>, val points: List<Point>, val boardHold: Int? = null)
     private var lastMode = -1
     private val trackers = Array(8) { Sr71Analysis.TargetTracker() }
@@ -28,14 +29,15 @@ class FrameReader {
 
     // Sent once after a successful direct login. Legacy servers keep streaming mode 0/1.
     fun requestLabels(output: OutputStream) {
-        output.write(0x76)
+        // The first byte stays compatible with 1.5.6. New boards also understand 0x77.
+        output.write(byteArrayOf(0x76,0x77))
         output.flush()
     }
 
     fun read(input: DataInputStream, now: Long): Frame {
         val mode = input.readUnsignedByte()
         require(mode in 0..2)
-        val hold = if (mode == 2) input.readUnsignedByte().also { require(it in listOf(0,1,2,3,5)) } else null
+        val hold = if (mode == 2) input.readUnsignedByte().also { require(it in listOf(0,1,2,3,5,255)) } else null
         // A relay can change source while the TCP session remains open.
         // Measurement counters overlap, so no cached detections may cross modes.
         if (mode != lastMode) {
@@ -67,9 +69,9 @@ class FrameReader {
                     input.readFully(bytes)
                     val t = Sr71Protocol.parseObjGeneral(bytes)
                     val tag = input.readUnsignedByte()
-                    require(tag in 0..3 && (tag != 3 || hold > 0))
+                    require(tag in 0..5 && (tag < 3 || hold > 0) && (tag != 5 || hold == 255))
                     Point(s,t.objId,t.distLat,t.distLong,kotlin.math.hypot(t.vrelLong,t.vrelLat),
-                        if (tag == 3) 1 else tag, tag == 3)
+                        if (tag >= 3) 1 else tag, tag == 3, tag == 4, tag == 5)
                 }
                 if (cycle != seq[s]) seen[s] = now
                 seq[s] = cycle
