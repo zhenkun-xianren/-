@@ -128,14 +128,16 @@ namespace RadarUsb
         static Outcome Changed()
         { return new Outcome("连接已改变", "请确认目标安卓板并重新检测。不会改用其他设备。"); }
 
-        internal static Outcome Explain(Reply r)
+        internal static Outcome Explain(Reply r, bool downgrade=false)
         {
             if (r.Code == -1 || r.Has("offline") || r.Has("disconnect") || r.Has("closed") || r.Has("not found") || r.Has("no devices") ||
                 r.Has("write failed") || r.Has("read failed") || r.Has("reset by peer") || r.Has("broken pipe") || r.Has("protocol fault"))
                 return new Outcome("安装结果未确认", "连接中断或超时。请重新连接并核对板上版本，不要连续重复安装。");
             if (r.Has("UPDATE_INCOMPATIBLE") || r.Has("signatures do not match") || r.Has("SHARED_USER_INCOMPATIBLE"))
                 return new Outcome("安卓系统拒绝覆盖", "安装包与板上应用的签名不兼容。原程序已保留，请选择同来源的安装包。");
-            if (r.Has("VERSION_DOWNGRADE")) return new Outcome("版本过低", "请改选相同或更高版本。未卸载板上的程序。");
+            if (r.Has("VERSION_DOWNGRADE")) return downgrade
+                ? new Outcome("安卓系统不允许降级", "已请求保留数据降级，系统仍拒绝。请检查板上应用是否可调试，或选择同版及以上安装包。未卸载原程序。")
+                : new Outcome("需要确认降级", "请重新检测板上版本，核对后点击「降级安装」。未卸载原程序。");
             if (r.Has("INSUFFICIENT_STORAGE")) return new Outcome("安卓板空间不足", "请检查安卓板剩余空间，腾出足够空间后重试。");
             if (r.Has("USER_RESTRICTED") || r.Has("CANCELED")) return new Outcome("未获安装许可", "请检查安卓板的安装确认窗口及调试安装权限。");
             if (r.Has("NO_MATCHING_ABIS") || r.Has("OLDER_SDK")) return new Outcome("安装包与安卓板不兼容", "请选择适用当前安卓版本和处理器的安装包。");
@@ -144,9 +146,23 @@ namespace RadarUsb
             return new Outcome("安装未成功", "请检查安卓板提示、设备连接和安装包。" + (tag == "" ? "" : "  " + tag));
         }
 
-        public Outcome Install(Board target, Selection selected, Action<string> phase, Action<long,long> progress=null)
+        // Permission is limited to one click, the same transport and the same installed version.
+        Outcome CheckBeforeSubmit(Board target, bool downgrade)
+        {
+            var current = Detect(downgrade);
+            if (!target.Same(current)) return Changed();
+            if (downgrade && !target.Current.Same(current.Current))
+                return new Outcome("请重新核对板上版本", "版本已变化或未能读取，未提交降级。请重新检测后再确认。");
+            return null;
+        }
+
+        public Outcome Install(Board target, Selection selected, Action<string> phase, Action<long,long> progress=null,
+            bool downgradeConfirmed=false)
         {
             if (selected == null) return new Outcome("未选择安装包", "请先选择 SR71Radar 文件。");
+            bool downgrade = selected.Version.IsOlderThan(target.Current);
+            if (downgrade && !downgradeConfirmed)
+                return new Outcome("需要确认降级", "请核对版本后再确认。未提交安装。");
             phase(target.Wifi ? "正在核对无线连接" : "正在核对 USB 连接");
             Reply reply;
             if (target.Wifi)
@@ -155,21 +171,23 @@ namespace RadarUsb
                 if (!target.Same(Detect(false))) return Changed();
                 var failed=transfer.Upload((IWifiFiles)tools,target,selected.Folder,phase,progress);
                 if (failed!=null) return failed;
-                if (!target.Same(Detect(false))) return Changed();
-                phase("校验通过，正在安装");
-                reply=transfer.Submit(selected.Folder);
+                var check = CheckBeforeSubmit(target, downgrade);
+                if (check != null) return check;
+                phase(downgrade ? "校验通过，正在降级" : "校验通过，正在安装");
+                reply=transfer.Submit(selected.Folder, downgrade);
                 if (!reply.Has("INSTALL_") && !reply.Has("Failure [") &&
                     (reply.Code!=0 || !Regex.IsMatch(reply.Out,@"(?m)^\s*Success\s*$")))
                     return new Outcome("安装结果未确认","已发送安装请求，但未收到明确结果。请核对板上状态，勿重复下载。");
             }
             else
             {
-                if (!target.Same(Detect(false))) return Changed();
-                phase("正在传输并安装，请勿拔线");
-                reply=tools.Install(target.Prefix, selected.Folder);
+                var check = CheckBeforeSubmit(target, downgrade);
+                if (check != null) return check;
+                phase(downgrade ? "正在降级安装，请勿拔线" : "正在传输并安装，请勿拔线");
+                reply=tools.Install(target.Prefix, selected.Folder, downgrade);
             }
             if (reply.Code != 0 || !Regex.IsMatch(reply.Out, @"(?m)^\s*Success\s*$") || reply.Has("Failure ["))
-                return Explain(reply);
+                return Explain(reply, downgrade);
             phase("正在核对板上版本");
             for (int attempt = 0; attempt < 3; ++attempt)
             {

@@ -22,7 +22,7 @@ namespace RadarUsb
     {
         Reply Adb(string args, int seconds);
         Reply Pair(string address, string code);
-        Reply Install(string target, string path);
+        Reply Install(string target, string path, bool downgrade);
         Reply Manifest(string workingDir);
     }
 
@@ -90,8 +90,10 @@ namespace RadarUsb
         public Reply Adb(string args, int seconds) { return Run("adb.exe", args, folder, seconds); }
         public Reply Pair(string address, string code)
         { return Run("adb.exe", "pair " + address, folder, 35, code); }
-        public Reply Install(string target, string path)
-        { return Run("adb.exe", target + "install -r package.apk", path, 240); }
+        internal static string InstallCommand(bool downgrade)
+        { return downgrade ? "install -r -d " : "install -r "; }
+        public Reply Install(string target, string path, bool downgrade)
+        { return Run("adb.exe", target + InstallCommand(downgrade) + "package.apk", path, 240); }
         public Reply Manifest(string workingDir)
         { return Run("aapt2.exe", "dump badging package.apk", workingDir, 40); }
 

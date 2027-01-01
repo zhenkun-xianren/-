@@ -35,11 +35,11 @@ namespace RadarUsb
             }
             return new Reply(0,Remote.Length.ToString());
         }
-        public Reply InstallFile(Board device,string path,string folder)
+        public Reply InstallFile(Board device,string path,string folder,bool downgrade)
         {
             if(Remote.Length!=new FileInfo(Path.Combine(folder,"package.apk")).Length)
                 throw new Exception("Incomplete install");
-            return Install(device.Prefix,folder);
+            return Install(device.Prefix,folder,downgrade);
         }
         public void Remove(Board device,string path)
         {

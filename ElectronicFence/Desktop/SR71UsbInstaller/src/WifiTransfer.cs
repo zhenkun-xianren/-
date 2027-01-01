@@ -9,7 +9,7 @@ namespace RadarUsb
     {
         Reply Inspect(Board device,string path);
         Reply AppendBlock(Board device,string path,string folder);
-        Reply InstallFile(Board device,string path,string folder);
+        Reply InstallFile(Board device,string path,string folder,bool downgrade);
         void Remove(Board device,string path);
     }
 
@@ -28,8 +28,8 @@ namespace RadarUsb
             return Adb(device.Prefix+"shell \"umask 077; cat "+path+".part >> "+path+
                 " && wc -c < "+path+"\"",12);
         }
-        public Reply InstallFile(Board device,string path,string folder)
-        { return Adb(device.Prefix+"shell pm install -r "+path,200); }
+        public Reply InstallFile(Board device,string path,string folder,bool downgrade)
+        { return Adb(device.Prefix+"shell pm "+InstallCommand(downgrade)+path,200); }
         public void Remove(Board device,string path)
         { Adb(device.Prefix+"shell rm -f "+path+" "+path+".part",4); }
     }
@@ -155,9 +155,9 @@ namespace RadarUsb
             }
         }
 
-        public Reply Submit(string folder)
+        public Reply Submit(string folder,bool downgrade)
         {
-            try { return files.InstallFile(owner,path,folder); }
+            try { return files.InstallFile(owner,path,folder,downgrade); }
             finally { Discard(); }
         }
     }

@@ -18,6 +18,8 @@ namespace RadarUsb
         public string Id = "42", Serial = "demo", Mode = "device";
         public string ManifestId = Release.Id;
         public int Installs, Starts;
+        public bool LastDowngrade;
+        public Release Before = new Release("1.4.0",9), Package = new Release("1.5.1",11);
         public bool SwitchDuringInstall, OldReadback, BadLaunch, Installed;
         public Reply InstallReply = new Reply(0,"Performing Streamed Install\r\nSuccess");
         public virtual Reply Adb(string args, int seconds)
@@ -34,7 +36,8 @@ namespace RadarUsb
             if (command == "shell pm path com.sr71.radar") return new Reply(0,"package:/x/base.apk\r\n");
             if (command == "shell dumpsys package com.sr71.radar")
                 return new Reply(0,"Packages:\r\n  Package [com.sr71.radar] (abc):\r\n    userId=10400\r\n    versionCode=" +
-                    (Installed && !OldReadback ? "11 minSdk=23\r\n    versionName=1.5.1" : "9 minSdk=23\r\n    versionName=1.4.0") +
+                    (Installed && !OldReadback ? Package : Before).Code + " minSdk=23\r\n    versionName=" +
+                    (Installed && !OldReadback ? Package : Before).Name +
                     "\r\n    owner=demo\r\nOther:\r\n");
             if (command == "shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.sr71.radar")
             {
@@ -44,18 +47,19 @@ namespace RadarUsb
             throw new Exception("Unexpected command: " + command);
         }
 
-        public Reply Install(string prefix, string path)
+        public Reply Install(string prefix, string path, bool downgrade)
         {
             if (prefix != "-t " + Id + " " || !File.Exists(Path.Combine(path,"package.apk")))
                 throw new Exception("Target mismatch");
+            LastDowngrade=downgrade;
             Installs++;
             if (SwitchDuringInstall) Id = "43";
-            Installed = InstallReply.Code == 0;
+            Installed = InstallReply.Code == 0 && !InstallReply.Has("Failure [");
             return InstallReply;
         }
 
         public Reply Manifest(string dir)
-        { return new Reply(0,"package: name='" + ManifestId + "' versionCode='11' versionName='1.5.1'"); }
+        { return new Reply(0,"package: name='" + ManifestId + "' versionCode='"+Package.Code+"' versionName='"+Package.Name+"'"); }
     }
 
     static partial class Tests
@@ -204,6 +208,85 @@ namespace RadarUsb
             w.Close();
         }
 
+        static void DowngradeTests(string sample)
+        {
+            var high = new Release("1.5.8",18);
+            var low = new Release("1.5.4",14);
+            Check(Tools.InstallCommand(true)=="install -r -d " && Tools.InstallCommand(false)=="install -r ",
+                "only confirmed downgrade requests -d in both installers");
+            Check(new Release("2",15).IsOlderThan(high) && !new Release("1.0",18).IsOlderThan(high) &&
+                !low.IsOlderThan(null),"compare numeric codes, not names, and never assume unread version");
+            var fake = new Fake { Before=high, Package=low };
+            var link=new Bridge(fake);
+            var device=link.Detect(true);
+            using(var chosen=new Selection(sample,fake))
+            {
+                Check(!link.Install(device,chosen,s=>{}).Ok && fake.Installs==0,"no implicit downgrade");
+                fake.Before=new Release("1.5.9",19);
+                Check(!link.Install(device,chosen,s=>{},null,true).Ok && fake.Installs==0,
+                    "different installed version invalidates consent");
+                fake.Before=high;
+                fake.InstallReply=new Reply(1,"Failure [INSTALL_FAILED_VERSION_DOWNGRADE]");
+                var denied=link.Install(device,chosen,s=>{},null,true);
+                Check(!denied.Ok && denied.Title.Contains("不允许降级") && fake.LastDowngrade && fake.Installs==1 &&
+                    fake.Starts==0,"system denial never retries or removes original");
+                fake.InstallReply=new Reply(0,"Success");
+                var done=link.Install(device,chosen,s=>{},null,true);
+                Check(done.Ok && fake.LastDowngrade && low.Same(done.Device.Current) && fake.Starts==0,
+                    "USB downgrade 18 to 14 confirmed by readback");
+                Check(link.Install(done.Device,chosen,s=>{},null,true).Ok && !fake.LastDowngrade,
+                    "equal version never passes -d");
+            }
+            var radio=new FakeWifi { Before=high, Package=low, AsAlias=true, Services=FakeWifi.ConnectLine };
+            var wifi=new Wireless(radio,radio.Nets);
+            var wireless=new Bridge(radio,wifi,wifi.Discover().Unique(false));
+            var board=wireless.Detect(true);
+            using(var chosen=new Selection(sample,radio))
+            {
+                Check(!wireless.Install(board,chosen,s=>{}).Ok && radio.Blocks==0,
+                    "no wireless upload without confirmation");
+                var changed=wireless.Install(board,chosen,s=>{},(n,total)=>{
+                    if(n==total) radio.Before=new Release("1.5.7",17);
+                },true);
+                Check(!changed.Ok && radio.Installs==0 && chosen.Transfer.Pending,
+                    "recheck version after upload before wireless downgrade");
+                radio.Before=high;
+                Check(!wireless.Install(board,chosen,s=>{}).Ok && radio.Installs==0,"resume needs fresh consent");
+                var done=wireless.Install(board,chosen,s=>{},null,true);
+                Check(done.Ok && radio.LastDowngrade && low.Same(done.Device.Current) &&
+                    radio.Starts==0 && radio.Installs==1, "wireless signed-package flow and no auto-start");
+            }
+
+            var test=new Fake{ Before=high, Package=low };
+            var panel=new Panel(()=>test);
+            var window=panel.View;
+            window.Opacity=0;window.ShowActivated=false;window.ShowInTaskbar=false;
+            var button=(Button)window.FindName("Install");
+            var choose=(Button)window.FindName("Choose");
+            var status=(TextBlock)window.FindName("Status");
+            int prompts=0;
+            panel.ConfirmDowngrade=(from,to)=>{
+                if (!from.Same(high) || !to.Same(low)) throw new Exception("wrong downgrade message");
+                return ++prompts>1;
+            };
+            window.Show();
+            Wait(()=>((TextBlock)window.FindName("Installed")).Text=="1.5.8");
+            panel.SelectFile(sample);
+            Wait(()=>button.IsEnabled);
+            Check((string)button.Content=="降级安装" && status.Text.Contains("较低") && prompts==0,
+                "WPF identifies lower code before a click");
+            Snap(window,"downgrade");
+            panel.InstallSelected();
+            Wait(()=>choose.IsEnabled);
+            Check(prompts==1 && test.Installs==0 && status.Text.Contains("取消") && button.IsEnabled,
+                "cancel leaves device intact and permits retry");
+            panel.InstallSelected();
+            Wait(()=>choose.IsEnabled);
+            Check(prompts==2 && test.Installs==1 && test.LastDowngrade && test.Starts==0 &&
+                ((TextBlock)window.FindName("Installed")).Text=="1.5.4","WPF confirmation installs selected version only");
+            window.Close();
+        }
+
         [STAThread]
         static int Main(string[] args)
         {
@@ -214,6 +297,7 @@ namespace RadarUsb
                 string sample=Path.GetFullPath(@"work\模拟 安装包.apk.1.1");
                 File.WriteAllText(sample,"unit test fixture");
                 Unit(sample);
+                DowngradeTests(sample);
                 WirelessUnit(sample);
                 RotationUnit();
                 var tools=new Tools(Path.GetFullPath(@"work\test-工具"));

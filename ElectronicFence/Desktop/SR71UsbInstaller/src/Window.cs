@@ -34,6 +34,7 @@ namespace RadarUsb
         public Panel(Func<ICommands> create, Func<WifiNetwork[]> networkReader=null)
         {
             factory = create;
+            ConfirmDowngrade = AskDowngrade;
             var asm = Assembly.GetExecutingAssembly();
             using (var stream = asm.GetManifestResourceStream("view"))
                 View = (Window)XamlReader.Load(stream);
@@ -83,13 +84,30 @@ namespace RadarUsb
             Buttons();
         }
 
+        internal Func<Release,Release,bool> ConfirmDowngrade;
+        bool DowngradeSelected
+        {
+            get { return board.Ready && selected!=null && selected.Version.IsOlderThan(board.Current); }
+        }
+
+        bool AskDowngrade(Release from, Release to)
+        {
+            string text = String.Format("将 SR71Radar 从 {0}（版本号 {1}）降至 {2}（版本号 {3}）。\n\n" +
+                "安装会中断监测和报警。仅在车辆停机并独立驻车或台架维护时操作。\n" +
+                "助手不会卸载或清除数据。旧版可能无法读取新版配置和记录，请先备份。\n\n是否继续降级？",
+                from.Display,from.Code,to.Display,to.Code);
+            return MessageBox.Show(View,text,"确认降级安装",MessageBoxButton.YesNo,
+                MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes;
+        }
+
         void Buttons()
         {
             bool canStart = verified != null && verified.Same(board);
             Label("TargetCaption").Text = canStart ? "本次安装版本" : "待安装版本";
             choose.IsEnabled = !busy && tools != null;
             install.IsEnabled = !busy && board.Ready && selected != null && !canStart;
-            install.Content = selected!=null && selected.Transfer.Pending ? "继续下载" : "一键下载";
+            install.Content = selected!=null && selected.Transfer.Pending ? "继续下载" :
+                DowngradeSelected ? "降级安装" : "一键下载";
             install.Visibility = canStart ? Visibility.Collapsed : Visibility.Visible;
             start.Visibility = canStart ? Visibility.Visible : Visibility.Collapsed;
             start.IsEnabled = !busy && canStart;
@@ -114,6 +132,7 @@ namespace RadarUsb
             if (showResult || busy) return;
             if (!board.Ready) Message("等待连接", wirelessMode ? "请先连接安卓板。首次使用可点击右上角「连接帮助」。" : "如未能识别设备，请点击右上角的「连接帮助」。", false, 0);
             else if (selected == null) Message("请选择安装包", "只接受 SR71Radar 电子围栏程序。选择文件后，请核对文件名和版本。", false, 0);
+            else if (DowngradeSelected) Message("已选择较低版本", "确认降级后保留数据覆盖安装。旧版可能无法读取新版数据，请先备份。", true, 0);
             else Message("准备就绪", "请确认目标设备和安装包。点击「一键下载」后才会开始安装。", false, 0);
         }
 
@@ -287,10 +306,18 @@ namespace RadarUsb
         {
             if (busy || selected == null || !board.Same(selectedFor) || verified != null) return;
             Board target = board;
-            recoverDownload=target.Paired;
-            Working("正在准备下载");
+            bool downgrade = DowngradeSelected;
+            Working(downgrade ? "等待确认降级" : "正在准备下载");
             try
             {
+                if (downgrade && !ConfirmDowngrade(target.Current,selected.Version))
+                {
+                    showResult=true;
+                    Message("已取消降级","未提交安装，板上版本保持不变。",false,
+                        selected.Transfer.Pending ? selected.Transfer.Percentage : 0);
+                    return;
+                }
+                recoverDownload=target.Paired;
                 var result = await Task.Run(() => {
                     lock (wire)
                         return bridge.Install(target, selected,
@@ -304,7 +331,7 @@ namespace RadarUsb
                                 Message("正在无线传输 · "+(sent*100/size)+"%",
                                     String.Format("已传 {0:0.0} / {1:0.0} MiB，校验通过后才会安装。",sent/1048576.0,size/1048576.0),
                                     false,(int)(sent*100/size));
-                            }));
+                            }), downgrade);
                 });
                 showResult = true;
                 if (result.Ok)

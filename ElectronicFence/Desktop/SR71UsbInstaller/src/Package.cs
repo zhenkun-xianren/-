@@ -36,6 +36,7 @@ namespace RadarUsb
             return new Release(name.Groups[1].Value.Trim(), number);
         }
 
+        public bool IsOlderThan(Release current) { return current != null && Code < current.Code; }
         public bool Same(Release b) { return b != null && Code == b.Code && Name == b.Name; }
         public string Display { get { return String.IsNullOrWhiteSpace(Name) ? "版本号 " + Code : Name; } }
     }
