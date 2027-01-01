@@ -35,6 +35,7 @@ namespace RadarUsb
         {
             factory = create;
             ConfirmDowngrade = AskDowngrade;
+            ConfirmSwap = AskSwap;
             var asm = Assembly.GetExecutingAssembly();
             using (var stream = asm.GetManifestResourceStream("view"))
                 View = (Window)XamlReader.Load(stream);
@@ -84,6 +85,24 @@ namespace RadarUsb
             Buttons();
         }
 
+        internal Func<Board,Release,bool> ConfirmSwap;
+        bool SwapSelected
+        {
+            get { return board.Ready && selected!=null && Approved.Different(board.Current,selected.Version); }
+        }
+
+        bool AskSwap(Board target, Release next)
+        {
+            var old=target.Current;
+            string text = target.Hint+"\n\n"+old.Origin+" "+old.Display+"  →  "+next.Origin+" "+next.Display+
+                "\n签名指纹前 8 位    "+old.Certificate.Substring(0,8)+"  →  "+next.Certificate.Substring(0,8)+
+                "\n\n新包已传完并校验。继续会先卸载原程序，停止监测和报警，并删除应用数据。"+
+                "区域设置、录像、报警记录和默认桌面可能丢失。\n\n若安装失败，板上可能没有雷达程序，无法自动还原。"+
+                "\n\n请确认已独立驻车停机或在台架上，已备份并接受数据丢失。\n是否卸载原程序并安装所选版本？";
+            return MessageBox.Show(View,text,"确认卸载并换装 SR71Radar",MessageBoxButton.YesNo,
+                MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes;
+        }
+
         internal Func<Release,Release,bool> ConfirmDowngrade;
         bool DowngradeSelected
         {
@@ -103,11 +122,15 @@ namespace RadarUsb
         void Buttons()
         {
             bool canStart = verified != null && verified.Same(board);
-            Label("TargetCaption").Text = canStart ? "本次安装版本" : "待安装版本";
+            Release picked=canStart ? verified.Current : selected==null ? null : selected.Version;
+            Label("InstalledCaption").Text="板上版本"+(board.Current==null ? "" : board.Current.Badge);
+            Label("TargetCaption").Text=(canStart ? "本次安装版本" : "待安装版本")+(picked==null ? "" : picked.Badge);
+            Label("InstalledCaption").ToolTip=board.Current==null ? null : board.Current.Certificate;
+            Label("TargetCaption").ToolTip=picked==null ? null : picked.Certificate;
             choose.IsEnabled = !busy && tools != null;
             install.IsEnabled = !busy && board.Ready && selected != null && !canStart;
             install.Content = selected!=null && selected.Transfer.Pending ? "继续下载" :
-                DowngradeSelected ? "降级安装" : "一键下载";
+                SwapSelected ? "准备换装" : DowngradeSelected ? "降级安装" : "一键下载";
             install.Visibility = canStart ? Visibility.Collapsed : Visibility.Visible;
             start.Visibility = canStart ? Visibility.Visible : Visibility.Collapsed;
             start.IsEnabled = !busy && canStart;
@@ -132,6 +155,7 @@ namespace RadarUsb
             if (showResult || busy) return;
             if (!board.Ready) Message("等待连接", wirelessMode ? "请先连接安卓板。首次使用可点击右上角「连接帮助」。" : "如未能识别设备，请点击右上角的「连接帮助」。", false, 0);
             else if (selected == null) Message("请选择安装包", "只接受 SR71Radar 电子围栏程序。选择文件后，请核对文件名和版本。", false, 0);
+            else if (SwapSelected) Message("签名不同，需卸载后换装", "先传包并校验，再单独确认卸载。换装会清除应用数据并中断监测，请停机备份。", true, 0);
             else if (DowngradeSelected) Message("已选择较低版本", "确认降级后保留数据覆盖安装。旧版可能无法读取新版数据，请先备份。", true, 0);
             else Message("准备就绪", "请确认目标设备和安装包。点击「一键下载」后才会开始安装。", false, 0);
         }
@@ -306,7 +330,8 @@ namespace RadarUsb
         {
             if (busy || selected == null || !board.Same(selectedFor) || verified != null) return;
             Board target = board;
-            bool downgrade = DowngradeSelected;
+            bool swap = SwapSelected;
+            bool downgrade = !swap && DowngradeSelected;
             Working(downgrade ? "等待确认降级" : "正在准备下载");
             try
             {
@@ -328,10 +353,10 @@ namespace RadarUsb
                             }),
                             (sent,size) => View.Dispatcher.Invoke(() => {
                                 progress.IsIndeterminate=false;
-                                Message("正在无线传输 · "+(sent*100/size)+"%",
-                                    String.Format("已传 {0:0.0} / {1:0.0} MiB，校验通过后才会安装。",sent/1048576.0,size/1048576.0),
+                                Message((target.Wifi ? "正在无线传输 · " : "正在通过 USB 暂存 · ")+(sent*100/size)+"%",
+                                    String.Format("已传 {0:0.0} / {1:0.0} MiB，"+(swap ? "校验完成后需单独确认卸载。" : "校验通过后才会安装。"),sent/1048576.0,size/1048576.0),
                                     false,(int)(sent*100/size));
-                            }), downgrade);
+                            }), downgrade, (from,to) => View.Dispatcher.Invoke(() => ConfirmSwap(from,to)));
                 });
                 showResult = true;
                 if (result.Ok)

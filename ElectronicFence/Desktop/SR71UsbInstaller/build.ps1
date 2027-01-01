@@ -60,12 +60,12 @@ $ico.Write([int]$buf.Length); $ico.Write([int]22); $ico.Write($buf.ToArray())
 $ico.Dispose(); $buf.Dispose(); $g.Dispose(); $bmp.Dispose(); $pen.Dispose(); $bg.Dispose()
 
 $flags=@('/nologo','/langversion:5','/codepage:65001','/optimize+','/platform:x64','/win32icon:work\app.ico','/win32manifest:src\app.manifest',
-    '/resource:src\Main.xaml,view','/resource:work\tools.zip,sdk','/r:System.Xaml.dll','/r:System.IO.Compression.dll','/r:System.Drawing.dll',
+    '/resource:src\ApprovedApks.txt,approved','/resource:src\Main.xaml,view','/resource:work\tools.zip,sdk','/r:System.Xaml.dll','/r:System.IO.Compression.dll','/r:System.Drawing.dll',
     "/r:$wpf\PresentationFramework.dll","/r:$wpf\PresentationCore.dll","/r:$wpf\WindowsBase.dll")
 $source=@((Get-ChildItem -LiteralPath 'src' -Filter '*.cs').FullName)
 if ($Test) {
     $flags+=@('/target:exe','/main:RadarUsb.Tests','/out:work\Tests.exe')
-    $source+=@('tests\Tests.cs','tests\WirelessTests.cs','tests\RotationTests.cs')
+    $source+=@('tests\Tests.cs','tests\SwapTests.cs','tests\WirelessTests.cs','tests\RotationTests.cs')
 } else { $flags+=@('/target:winexe','/out:SR71Radar-USB.exe') }
 & "$framework\csc.exe" @flags @source
 if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }

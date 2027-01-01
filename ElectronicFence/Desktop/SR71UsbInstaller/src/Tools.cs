@@ -24,6 +24,7 @@ namespace RadarUsb
         Reply Pair(string address, string code);
         Reply Install(string target, string path, bool downgrade);
         Reply Manifest(string workingDir);
+        string SnapshotDigest(Stream input);
     }
 
     // No shell. Endpoints are parsed IPv4/port pairs. Pairing codes go to stdin only.
@@ -94,6 +95,7 @@ namespace RadarUsb
         { return downgrade ? "install -r -d " : "install -r "; }
         public Reply Install(string target, string path, bool downgrade)
         { return Run("adb.exe", target + InstallCommand(downgrade) + "package.apk", path, 240); }
+        public string SnapshotDigest(Stream input) { return Hash(input); }
         public Reply Manifest(string workingDir)
         { return Run("aapt2.exe", "dump badging package.apk", workingDir, 40); }
 

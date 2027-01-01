@@ -72,7 +72,7 @@
   </Border>
   <Border DockPanel.Dock="Bottom" Background="#F1F5F8" Padding="27,6,27,15">
    <DockPanel>
-    <TextBlock DockPanel.Dock="Right" FontFamily="Segoe UI" Foreground="#5C7385" FontSize="12" Text="v1.2.6"/>
+    <TextBlock DockPanel.Dock="Right" FontFamily="Segoe UI" Foreground="#5C7385" FontSize="12" Text="v1.2.7"/>
     <TextBlock Style="{StaticResource Sub}" Text="仅用于 SR71Radar 电子围栏软件   ·   USB / 电脑热点 / 手机热点及局域网" FontSize="12"/>
    </DockPanel>
   </Border>
@@ -177,7 +177,7 @@
       <Grid Margin="0,0,0,1">
        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="56"/><ColumnDefinition/></Grid.ColumnDefinitions>
        <StackPanel>
-        <TextBlock Style="{StaticResource Sub}" Text="板上版本"/>
+        <TextBlock x:Name="InstalledCaption" Style="{StaticResource Sub}" Text="板上版本"/>
         <TextBlock x:Name="Installed" Margin="0,4,0,0" FontWeight="SemiBold" FontSize="18" Text="—" TextTrimming="CharacterEllipsis"/>
        </StackPanel>
        <Path Grid.Column="1" Stroke="#87A1B3" StrokeThickness="1.8" Data="M1,7 H24 M18,1 L24,7 18,13" HorizontalAlignment="Left" VerticalAlignment="Center"/>

@@ -9,7 +9,13 @@ namespace RadarUsb
         public const string Id = "com.sr71.radar";
         public readonly string Name;
         public readonly long Code;
-        public Release(string name, long code) { Name = name; Code = code; }
+        public readonly string Digest, ApkPath;
+        public Release(string name, long code, string digest="", string apkPath="")
+        { Name = name; Code = code; Digest = digest; ApkPath = apkPath; }
+        public string Certificate { get { return Approved.Certificate(this); } }
+        public string Origin { get { return Certificate==Approved.Factory ? "原厂版" :
+            Certificate==Approved.Local ? "本机版" : "未核验"; } }
+        public string Badge { get { return Certificate=="" ? " · 签名未核验" : " · "+Origin+" "+Certificate.Substring(0,8); } }
 
         public static Release FromApk(Reply result)
         {
@@ -66,7 +72,8 @@ namespace RadarUsb
                         input.CopyTo(output);
                 }
                 held = File.OpenRead(copy);
-                Version = Release.FromApk(tools.Manifest(Folder));
+                var meta = Release.FromApk(tools.Manifest(Folder));
+                Version = new Release(meta.Name,meta.Code,tools.SnapshotDigest(held));
             }
             catch { Dispose(); throw; }
         }

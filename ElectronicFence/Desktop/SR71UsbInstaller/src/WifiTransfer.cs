@@ -42,6 +42,7 @@ namespace RadarUsb
         string path;
         Board owner;
         public bool Pending { get { return path!=null; } }
+        internal string StagedPath { get { return path; } }
         public long Sent { get; private set; }
         public long Size { get; private set; }
         public int Percentage { get { return Size==0 ? 0 : (int)(Sent*100/Size); } }
@@ -65,7 +66,12 @@ namespace RadarUsb
             {
                 Discard();
                 return new Outcome("无法暂存或校验安装包",error.Has("No space left") ?
-                    "板上存储空间不足，尚未安装。请腾出空间后再试。" : "请检查板端临时目录和校验工具，或改用 USB。尚未安装。");
+                    "板上存储空间不足，尚未安装。请腾出空间后再试。" : "请检查板端临时目录和校验工具，。尚未安装。");
+            }
+            if(!owner.Wifi)
+            {
+                Discard();
+                return new Outcome("USB 暂存失败","未卸载原程序。请核对数据线、存储空间和设备状态后再操作。");
             }
             string reason=error.Code==-1 ? "传输超时" : error.Has("offline") || error.Has("closed") ||
                 error.Has("failed to write") || error.Has("write failed") || error.Has("disconnect") ? "连接中断" : "未能确认传输结果";
@@ -131,7 +137,7 @@ namespace RadarUsb
                     Sent=0;
                     path="/data/local/tmp/sr71-"+Guid.NewGuid().ToString("N")+".apk";
                 }
-                phase("正在无线传输");
+                phase(target.Wifi ? "正在无线传输" : "正在通过 USB 暂存");
                 if(progress!=null) progress(Sent,Size);
                 byte[] buffer=new byte[BlockSize];
                 try

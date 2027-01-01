@@ -8,7 +8,7 @@ using System.Windows.Controls;
 namespace RadarUsb
 {
     // Synthetic subnet and ADB responses. No real clients, credentials or network requests.
-    sealed class FakeWifi : Fake, IWifiFiles
+    class FakeWifi : Fake, IWifiFiles
     {
         public readonly MemoryStream Remote=new MemoryStream();
         public int Blocks, LoseReceipt, Reopens, Removed;

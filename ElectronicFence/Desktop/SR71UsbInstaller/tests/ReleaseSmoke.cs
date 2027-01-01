@@ -152,7 +152,7 @@ static class ReleaseSmoke
                 var version=type.GetField("Version").GetValue(selection);
                 var name=version.GetType().GetField("Name").GetValue(version);
                 var code=version.GetType().GetField("Code").GetValue(version);
-                Console.WriteLine("Read-only package check: "+Path.GetFileName(file)+" -> "+name+" ("+code+")");
+                Console.WriteLine("Read-only package check: "+Path.GetFileName(file)+" -> "+name+" ("+code+")"+version.GetType().GetProperty("Badge").GetValue(version,null));
             }
         }
         return 0;

@@ -58,6 +58,8 @@ namespace RadarUsb
             return InstallReply;
         }
 
+        public string TestDigest="";
+        public string SnapshotDigest(Stream input) { return TestDigest; }
         public Reply Manifest(string dir)
         { return new Reply(0,"package: name='" + ManifestId + "' versionCode='"+Package.Code+"' versionName='"+Package.Name+"'"); }
     }
@@ -298,6 +300,7 @@ namespace RadarUsb
                 File.WriteAllText(sample,"unit test fixture");
                 Unit(sample);
                 DowngradeTests(sample);
+                SwapTests(sample);
                 WirelessUnit(sample);
                 RotationUnit();
                 var tools=new Tools(Path.GetFullPath(@"work\test-工具"));

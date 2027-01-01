@@ -83,7 +83,7 @@ namespace RadarUsb
             return new Board(Link.Fault);
         }
 
-        public Board Detect(bool readVersion)
+        public Board Detect(bool readVersion, bool fresh=false)
         {
             // Each mode has a distinct selector. Do not fall back to a different transport.
             string serial = "";
@@ -114,15 +114,15 @@ namespace RadarUsb
             string address=wifi==null ? "" : endpoint.Address;
             var board = new Board(Link.Ready, serial, route, model, null, address);
             if (!readVersion) return board;
-            return new Board(Link.Ready, serial, route, model, ReadVersion(board), address);
+            return new Board(Link.Ready, serial, route, model, ReadVersion(board,fresh), address);
         }
 
-        Release ReadVersion(Board target)
+        Release ReadVersion(Board target,bool fresh)
         {
             Reply path = tools.Adb(target.Prefix + "shell pm path " + Release.Id, 10);
             if (path.Code != 0 || !Regex.IsMatch(path.Out, @"(?m)^package:.+\.apk\s*$")) return null;
             Reply dump = tools.Adb(target.Prefix + "shell dumpsys package " + Release.Id, 12);
-            return dump.Code == 0 ? Release.FromDevice(dump.Out) : null;
+            return dump.Code == 0 ? Identify(target,Release.FromDevice(dump.Out),path.Out,fresh) : null;
         }
 
         static Outcome Changed()
@@ -134,7 +134,7 @@ namespace RadarUsb
                 r.Has("write failed") || r.Has("read failed") || r.Has("reset by peer") || r.Has("broken pipe") || r.Has("protocol fault"))
                 return new Outcome("安装结果未确认", "连接中断或超时。请重新连接并核对板上版本，不要连续重复安装。");
             if (r.Has("UPDATE_INCOMPATIBLE") || r.Has("signatures do not match") || r.Has("SHARED_USER_INCOMPATIBLE"))
-                return new Outcome("安卓系统拒绝覆盖", "安装包与板上应用的签名不兼容。原程序已保留，请选择同来源的安装包。");
+                return new Outcome("安卓系统拒绝覆盖", "安装包与板上应用的签名不兼容。未卸载原程序。请重新检测，仅已核验的发布包可换装。");
             if (r.Has("VERSION_DOWNGRADE")) return downgrade
                 ? new Outcome("安卓系统不允许降级", "已请求保留数据降级，系统仍拒绝。请检查板上应用是否可调试，或选择同版及以上安装包。未卸载原程序。")
                 : new Outcome("需要确认降级", "请重新检测板上版本，核对后点击「降级安装」。未卸载原程序。");
@@ -157,9 +157,11 @@ namespace RadarUsb
         }
 
         public Outcome Install(Board target, Selection selected, Action<string> phase, Action<long,long> progress=null,
-            bool downgradeConfirmed=false)
+            bool downgradeConfirmed=false, Func<Board,Release,bool> confirmSwap=null)
         {
             if (selected == null) return new Outcome("未选择安装包", "请先选择 SR71Radar 文件。");
+            if (Approved.Different(target.Current,selected.Version))
+                return Swap(target,selected,phase,progress,confirmSwap);
             bool downgrade = selected.Version.IsOlderThan(target.Current);
             if (downgrade && !downgradeConfirmed)
                 return new Outcome("需要确认降级", "请核对版本后再确认。未提交安装。");
@@ -203,8 +205,9 @@ namespace RadarUsb
         public Outcome Start(Board installed)
         {
             if (installed == null || installed.Current == null) return Changed();
-            Board check = Detect(true);
-            if (!installed.Same(check) || !installed.Current.Same(check.Current)) return Changed();
+            Board check = Detect(true,true);
+            if (!installed.Same(check) || !installed.Current.Same(check.Current) ||
+                (installed.Current.Certificate!="" && installed.Current.Digest!=check.Current.Digest)) return Changed();
             var reply = tools.Adb(check.Prefix + "shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p " + Release.Id, 25);
             if (reply.Code == 0 && Regex.IsMatch(reply.Out, @"(?im)^\s*Status:\s*ok\s*$") && !reply.Has("Error:"))
                 return new Outcome("启动成功", "安卓系统已响应启动请求，请在板上确认程序画面。", check);
