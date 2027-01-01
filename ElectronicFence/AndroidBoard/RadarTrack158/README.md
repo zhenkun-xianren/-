@@ -36,3 +36,5 @@ $classes = "$project/app/build/tmp/kotlin-classes/debug"
 javac -encoding UTF-8 -cp "$classes;$std" -d $scratch ReplayFusion.java
 java -Dfile.encoding=UTF-8 -cp "$scratch;$classes;$std" ReplayFusion $localLog 4
 ```
+
+**现场回放验收入口**　Build-Board158.ps1 在单测与打包之间调用 [RadarRegression](../RadarRegression/README.md)。请设置 SR71_REPLAY_ROOT 或传入 -Library 指向本机私有数据目录。后续算法应继续接入同一检查，保留逐版结果。

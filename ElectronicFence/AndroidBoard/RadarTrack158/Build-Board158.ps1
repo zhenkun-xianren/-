@@ -2,6 +2,7 @@
 param(
  [Parameter(Mandatory=$true)][string]$Archive,
  [Parameter(Mandatory=$true)][string]$Destination,
+ [string]$Library=$env:SR71_REPLAY_ROOT,
  [switch]$Offline
 )
 $ErrorActionPreference='Stop'
@@ -19,10 +20,7 @@ $project="$Destination\SR71Radar"
 & "$PSScriptRoot\..\RadarObserve156\Apply-Observe.ps1" -Project $project
 & "$PSScriptRoot\..\RadarTrack157\Apply-Track.ps1" -Project $project
 & "$PSScriptRoot\Apply-Fusion.ps1" -Project $project
-$opts=@('-p',$project,'--console=plain')
-if($Offline){$opts+='--offline'}
-& "$project\gradlew.bat" @opts :app:assembleDebug :app:testDebugUnitTest
-if($LASTEXITCODE){throw 'Build or unit tests failed.'}
+& "$PSScriptRoot\..\RadarRegression\Build-VerifiedDebug.ps1" -Project $project -Library $Library -Offline:$Offline
 $apk="$project\app\build\outputs\apk\debug\app-debug.apk"
 $tools="$env:ANDROID_HOME\build-tools\34.0.0"
 & "$tools\apksigner.bat" verify --verbose --print-certs $apk
