@@ -31,3 +31,17 @@ $patched.RemoveAt($patched.Count-2)
 if(($orig -join '|') -cne ($patched -join '|')){throw 'Startup method mismatch'}
 if($more |Where-Object {$_ -notmatch '^com\.sr71\.radar\.(CanStartup\.|MainActivity\.sr71(ConfigureCan|AttachCan):)'}){throw 'Unexpected new method'}
 'PASS: only one additional invoke in onCreate; original methods retained.'
+function Assert-SingleCall([string]$Caller,[string]$Callee) {
+    $body=$right["com.sr71.radar.$Caller"]
+    $pattern='^invoke-.*?, Lcom/sr71/radar/'+[regex]::Escape($Callee)+'$'
+    if(@($body | Where-Object {$_ -cmatch $pattern}).Count -ne 1){
+        throw "Expected exactly one call from $Caller to $Callee"
+    }
+}
+$activity='(Lcom/sr71/radar/MainActivity;)V'
+Assert-SingleCall 'CanStartup.run:()V' "MainActivity;.sr71AttachCan:$activity"
+Assert-SingleCall "MainActivity.sr71AttachCan:$activity" 'MainActivity;.openCan:()V'
+Assert-SingleCall 'MainActivity.openCan:()V' 'SocketCan;.socketcanOpen:(Ljava/lang/String;)I'
+Assert-SingleCall 'MainActivity.openCan:()V' 'MainActivity;.startRx:()V'
+Assert-SingleCall 'MainActivity.openCan:()V' 'MainActivity;.startCanWatchdog:()V'
+'PASS: CAN attachment, socket, receiver and watchdog calls verified.'

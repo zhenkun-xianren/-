@@ -7,7 +7,7 @@ import com.android.tools.smali.dexlib2.immutable.reference.*;
 import com.android.tools.smali.dexlib2.immutable.instruction.*;
 import java.util.*;
 
-/** Build-time adapter for the exact vendor 2.0 image checked by Build-Can20.ps1. */
+/** Build-time adapter for the vendor 2.0 and 2.0.1 images checked by Build-Can20.ps1. */
 public final class PatchCan {
     static final String MAIN="Lcom/sr71/radar/MainActivity;", INIT="Lcom/sr71/radar/CanStartup;";
     static final Opcodes OP=Opcodes.forApi(23);

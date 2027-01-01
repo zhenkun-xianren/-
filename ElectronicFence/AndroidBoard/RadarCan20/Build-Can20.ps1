@@ -8,9 +8,13 @@ param(
 )
 $ErrorActionPreference='Stop'
 $apkPath=(Resolve-Path -LiteralPath $Apk).Path
-if((Get-FileHash -LiteralPath $apkPath).Hash -ne '851490A882B9BAD8C456AFF930DC4AC574B7F84EE0C3A017062396DF168381D7'){
-    throw 'Only the verified four-radar 2.0 input is supported.'
+$hash=(Get-FileHash -LiteralPath $apkPath).Hash
+switch($hash){
+    '851490A882B9BAD8C456AFF930DC4AC574B7F84EE0C3A017062396DF168381D7' { $version='2.0'; $code=13 }
+    '8DEB44D101B8A2212B63E36244419C92F69C71B7D2F8DFA9ACAEB5B9F42CB221' { $version='2.0.1'; $code=14 }
+    default { throw 'Expected the verified four-radar 2.0 or personnel detection 2.0.1 APK.' }
 }
+$result="SR71Radar-$version-CAN.apk"
 $keys=(Resolve-Path -LiteralPath $KeyStore).Path
 $dest=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
 if(Test-Path -LiteralPath $dest){throw 'Use a new empty build path'}
@@ -27,6 +31,7 @@ Push-Location -LiteralPath $dest
 try{
     New-Item -ItemType Directory -Path 'compiler','helper','dex' |Out-Null
     Copy-Item -LiteralPath $apkPath -Destination original.apk
+    if((Get-FileHash -LiteralPath original.apk).Hash -ne $hash){throw 'Input changed while copying'}
     & "$bt\apksigner.bat" verify original.apk
     Assert-Step 'Original signature'
     $zip=[IO.Compression.ZipFile]::OpenRead("$dest\original.apk")
@@ -48,16 +53,16 @@ try{
     & "$bt\zipalign.exe" -p 4 unsigned.apk aligned.apk
     Assert-Step 'Alignment'
     if(!$env:SR71_KS_PASS){throw 'Set SR71_KS_PASS locally for the authorized signing key'}
-    & "$bt\apksigner.bat" sign --ks $keys --ks-key-alias $KeyAlias --ks-pass env:SR71_KS_PASS --key-pass env:SR71_KS_PASS --out SR71Radar-2.0-CAN.apk aligned.apk
+    & "$bt\apksigner.bat" sign --ks $keys --ks-key-alias $KeyAlias --ks-pass env:SR71_KS_PASS --key-pass env:SR71_KS_PASS --out $result aligned.apk
     Assert-Step 'Signing'
-    & "$bt\apksigner.bat" verify --print-certs SR71Radar-2.0-CAN.apk |Select-String 'SHA-256'
+    & "$bt\apksigner.bat" verify --print-certs $result |Select-String 'SHA-256'
     Assert-Step 'Final signature'
-    & "$bt\zipalign.exe" -c -p 4 SR71Radar-2.0-CAN.apk
+    & "$bt\zipalign.exe" -c -p 4 $result
     Assert-Step 'Final alignment'
-    & "$env:JAVA_HOME\bin\java.exe" -cp compiler Repack SR71Radar-2.0-CAN.apk
+    & "$env:JAVA_HOME\bin\java.exe" -cp compiler Repack $result
     Assert-Step 'Payload comparison'
-    $info=(& "$bt\aapt.exe" dump badging SR71Radar-2.0-CAN.apk|Select-String '^package:').Line
-    if($LASTEXITCODE -or !$info.StartsWith("package: name='com.sr71.radar' versionCode='13' versionName='2.0'")){throw 'Wrong application'}
+    $info=(& "$bt\aapt.exe" dump badging $result|Select-String '^package:').Line
+    if($LASTEXITCODE -or !$info.StartsWith("package: name='com.sr71.radar' versionCode='$code' versionName='$version'")){throw 'Wrong application'}
     $info
-    (Get-FileHash -LiteralPath SR71Radar-2.0-CAN.apk).Hash
+    (Get-FileHash -LiteralPath $result).Hash
 }finally{Pop-Location}
