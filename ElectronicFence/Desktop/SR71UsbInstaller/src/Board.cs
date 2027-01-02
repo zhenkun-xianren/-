@@ -9,11 +9,11 @@ namespace RadarUsb
     internal sealed class Board
     {
         public readonly Link State;
-        public readonly string Serial, Route, Model;
+        public readonly string Serial, Route, Model, PackageName;
         public readonly Release Current;
         public readonly string Address;
-        public Board(Link state, string serial = "", string route = "", string model = "", Release version = null, string address = "")
-        { State = state; Serial = serial; Route = route; Model = model; Current = version; Address = address; }
+        public Board(Link state, string serial = "", string route = "", string model = "", Release version = null, string address = "", string packageName = Release.Id)
+        { PackageName = version == null ? packageName : version.PackageName; State = state; Serial = serial; Route = route; Model = model; Current = version; Address = address; }
         public bool Wifi { get { return Address.Length!=0; } }
         public bool Ready { get { return State == Link.Ready; } }
         public bool Same(Board other)
@@ -83,8 +83,9 @@ namespace RadarUsb
             return new Board(Link.Fault);
         }
 
-        public Board Detect(bool readVersion, bool fresh=false)
+        public Board Detect(bool readVersion, bool fresh=false, string packageName=Release.Id)
         {
+            Release.AppName(packageName);
             // Each mode has a distinct selector. Do not fall back to a different transport.
             string serial = "";
             if (wifi == null)
@@ -114,34 +115,34 @@ namespace RadarUsb
             string address=wifi==null ? "" : endpoint.Address;
             var board = new Board(Link.Ready, serial, route, model, null, address);
             if (!readVersion) return board;
-            return new Board(Link.Ready, serial, route, model, ReadVersion(board,fresh), address);
+            return new Board(Link.Ready, serial, route, model, ReadVersion(board,fresh,packageName), address, packageName);
         }
 
-        Release ReadVersion(Board target,bool fresh)
+        Release ReadVersion(Board target,bool fresh,string packageName)
         {
-            Reply path = tools.Adb(target.Prefix + "shell pm path " + Release.Id, 10);
+            Reply path = tools.Adb(target.Prefix + "shell pm path " + packageName, 10);
             if (path.Code != 0 || !Regex.IsMatch(path.Out, @"(?m)^package:.+\.apk\s*$")) return null;
-            Reply dump = tools.Adb(target.Prefix + "shell dumpsys package " + Release.Id, 12);
-            return dump.Code == 0 ? Identify(target,Release.FromDevice(dump.Out),path.Out,fresh) : null;
+            Reply dump = tools.Adb(target.Prefix + "shell dumpsys package " + packageName, 12);
+            return dump.Code == 0 ? Identify(target,Release.FromDevice(dump.Out,packageName),path.Out,fresh) : null;
         }
 
         static Outcome Changed()
         { return new Outcome("连接已改变", "请确认目标安卓板并重新检测。不会改用其他设备。"); }
 
-        internal static Outcome Explain(Reply r, bool downgrade=false)
+        internal static Outcome Explain(Reply r, bool downgrade=false, bool camera=false)
         {
             if (r.Code == -1 || r.Has("offline") || r.Has("disconnect") || r.Has("closed") || r.Has("not found") || r.Has("no devices") ||
                 r.Has("write failed") || r.Has("read failed") || r.Has("reset by peer") || r.Has("broken pipe") || r.Has("protocol fault"))
                 return new Outcome("安装结果未确认", "连接中断或超时。请重新连接并核对板上版本，不要连续重复安装。");
             if (r.Has("UPDATE_INCOMPATIBLE") || r.Has("signatures do not match") || r.Has("SHARED_USER_INCOMPATIBLE"))
-                return new Outcome("签名不兼容，无法覆盖", "原程序已保留。请用已收录两版安装包的下载助手，确认显示「准备换装」后再操作。");
+                return camera ? new Outcome("后摄应用签名不兼容", "旧版已保留。请选择同一签名的后摄安装包，不会卸载应用。") : new Outcome("签名不兼容，无法覆盖", "原程序已保留。请用已收录两版安装包的下载助手，确认显示「准备换装」后再操作。");
             if (r.Has("VERSION_DOWNGRADE")) return downgrade
                 ? new Outcome("安卓系统不允许降级", "已请求保留数据降级，系统仍拒绝。请检查板上应用是否可调试，或选择同版及以上安装包。未卸载原程序。")
                 : new Outcome("需要确认降级", "请重新检测板上版本，核对后点击「降级安装」。未卸载原程序。");
             if (r.Has("INSUFFICIENT_STORAGE")) return new Outcome("安卓板空间不足", "请检查安卓板剩余空间，腾出足够空间后重试。");
             if (r.Has("USER_RESTRICTED") || r.Has("CANCELED")) return new Outcome("未获安装许可", "请检查安卓板的安装确认窗口及调试安装权限。");
             if (r.Has("NO_MATCHING_ABIS") || r.Has("OLDER_SDK")) return new Outcome("安装包与安卓板不兼容", "请选择适用当前安卓版本和处理器的安装包。");
-            if (r.Has("PARSE_FAILED") || r.Has("INVALID_APK")) return new Outcome("安卓系统无法解析安装包", "请重新获取完整、有效的 SR71Radar 安装包。");
+            if (r.Has("PARSE_FAILED") || r.Has("INVALID_APK")) return new Outcome("安卓系统无法解析安装包", "请重新获取完整、有效的安装包。");
             string tag = Regex.Match(r.All, @"\bINSTALL_[A-Z0-9_]+").Value;
             return new Outcome("安装未成功", "请检查安卓板提示、设备连接和安装包。" + (tag == "" ? "" : "  " + tag));
         }
@@ -149,7 +150,7 @@ namespace RadarUsb
         // Permission is limited to one click, the same transport and the same installed version.
         Outcome CheckBeforeSubmit(Board target, bool downgrade)
         {
-            var current = Detect(downgrade);
+            var current = Detect(downgrade,packageName:target.PackageName);
             if (!target.Same(current)) return Changed();
             if (downgrade && !target.Current.Same(current.Current))
                 return new Outcome("请重新核对板上版本", "版本已变化或未能读取，未提交降级。请重新检测后再确认。");
@@ -159,7 +160,9 @@ namespace RadarUsb
         public Outcome Install(Board target, Selection selected, Action<string> phase, Action<long,long> progress=null,
             bool downgradeConfirmed=false, Func<Board,Release,bool> confirmSwap=null)
         {
-            if (selected == null) return new Outcome("未选择安装包", "请先选择 SR71Radar 文件。");
+            if (selected == null) return new Outcome("未选择安装包", "请先选择雷达或后摄 APK。");
+            if (target==null || !target.Ready || target.PackageName!=selected.Version.PackageName)
+                return new Outcome("请重新核对应用", "当前版本与所选安装包的应用不一致，请重新选择 APK。");
             if (Approved.Different(target.Current,selected.Version))
                 return Swap(target,selected,phase,progress,confirmSwap);
             bool downgrade = selected.Version.IsOlderThan(target.Current);
@@ -189,15 +192,16 @@ namespace RadarUsb
                 reply=tools.Install(target.Prefix, selected.Folder, downgrade);
             }
             if (reply.Code != 0 || !Regex.IsMatch(reply.Out, @"(?m)^\s*Success\s*$") || reply.Has("Failure ["))
-                return Explain(reply, downgrade);
+                return Explain(reply, downgrade,selected.Version.Camera);
             phase("正在核对板上版本");
             for (int attempt = 0; attempt < 3; ++attempt)
             {
                 if (attempt != 0) System.Threading.Thread.Sleep(650);
-                Board check = Detect(true);
+                Board check = Detect(true,true,selected.Version.PackageName);
                 if (!target.Same(check)) break;
-                if (selected.Version.Same(check.Current))
-                    return new Outcome("安装成功", "已核对 SR71Radar " + check.Current.Display + "，可按需启动。", check);
+                if (selected.Version.Same(check.Current) &&
+                    (!selected.Version.Camera || check.Current.Digest=="" || selected.Version.Digest==check.Current.Digest))
+                    return new Outcome("安装成功", "已核对 " + selected.Version.App + " " + check.Current.Display + "，可按需启动。", check);
             }
             return new Outcome("安装结果待核实", "安卓系统报告已安装，但未能核对目标设备和版本。请检查板上应用，暂不重复安装。");
         }
@@ -205,13 +209,13 @@ namespace RadarUsb
         public Outcome Start(Board installed)
         {
             if (installed == null || installed.Current == null) return Changed();
-            Board check = Detect(true,true);
+            Board check = Detect(true,true,installed.Current.PackageName);
             if (!installed.Same(check) || !installed.Current.Same(check.Current) ||
                 (installed.Current.Certificate!="" && installed.Current.Digest!=check.Current.Digest)) return Changed();
-            var reply = tools.Adb(check.Prefix + "shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p " + Release.Id, 25);
+            var reply = tools.Adb(check.Prefix + "shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p " + installed.Current.PackageName, 25);
             if (reply.Code == 0 && Regex.IsMatch(reply.Out, @"(?im)^\s*Status:\s*ok\s*$") && !reply.Has("Error:"))
                 return new Outcome("启动成功", "安卓系统已响应启动请求，请在板上确认程序画面。", check);
-            return new Outcome("已安装，启动未确认", "请在安卓板上查看或打开 SR71Radar，无需重新安装。");
+            return new Outcome("已安装，启动未确认", "请在安卓板上查看或打开 " + installed.Current.App + "，无需重新安装。");
         }
     }
 }

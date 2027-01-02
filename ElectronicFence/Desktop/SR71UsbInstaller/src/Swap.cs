@@ -22,7 +22,8 @@ namespace RadarUsb
                 while((line=reader.ReadLine())!=null)
                 {
                     var fields=line.Split(' ');
-                    if(fields.Length!=4 || !Regex.IsMatch(fields[0],@"\A[0-9A-F]{64}\z") ||
+                    // Original rows refer to radar. New rows carry a specific package ID.
+                    if((fields.Length!=4 && (fields.Length!=5 || fields[4]!=Release.CameraId)) || !Regex.IsMatch(fields[0],@"\A[0-9A-F]{64}\z") ||
                         (fields[1]!=Factory && fields[1]!=Local)) throw new InvalidDataException("安装包核验表无效。");
                     records.Add(fields[0],fields);
                 }
@@ -32,13 +33,15 @@ namespace RadarUsb
         public static string Certificate(Release version)
         {
             string[] row;
-            return records.TryGetValue(version.Digest,out row) && row[2]==version.Code.ToString(CultureInfo.InvariantCulture)
+            return records.TryGetValue(version.Digest,out row) && (row.Length==4 ? Release.Id : row[4])==version.PackageName &&
+                row[2]==version.Code.ToString(CultureInfo.InvariantCulture)
                 && row[3]==version.Name ? row[1] : "";
         }
 
         public static bool Different(Release from,Release to)
         {
-            return from!=null && to!=null && from.Certificate!="" && to.Certificate!="" && from.Certificate!=to.Certificate;
+            return from!=null && to!=null && from.PackageName==Release.Id && to.PackageName==Release.Id &&
+                from.Certificate!="" && to.Certificate!="" && from.Certificate!=to.Certificate;
         }
     }
 
@@ -48,16 +51,16 @@ namespace RadarUsb
         Board lastOwner;
 
         // Only a single, ordinary user-installed APK may be replaced. No split or system packages.
-        static bool BasePath(string value)
+        static bool BasePath(string value,string packageName=Release.Id)
         {
-            return Regex.IsMatch(value,@"\A/data/app/(?:[A-Za-z0-9_~+=-]+/)?com\.sr71\.radar-[A-Za-z0-9_~+=-]+/base\.apk\z");
+            return Regex.IsMatch(value,@"\A/data/app/(?:[A-Za-z0-9_~+=-]+/)?" + Regex.Escape(packageName) + @"-[A-Za-z0-9_~+=-]+/base\.apk\z");
         }
 
         Release Identify(Board target,Release version,string pmPath,bool fresh)
         {
             if(version==null || !pmPath.StartsWith("package:",StringComparison.Ordinal)) return version;
             string path=pmPath.Substring(8);
-            if(!BasePath(path)) return version;
+            if(!BasePath(path,version.PackageName)) return version;
             // Polling may reuse a previously verified immutable install path. All destructive checks bypass this.
             if(fresh || !target.Same(lastOwner) || lastPath!=path || String.IsNullOrEmpty(lastDigest))
             {
@@ -67,7 +70,7 @@ namespace RadarUsb
                 lastPath=path;
                 lastDigest=sum.Code==0 && m.Success ? m.Groups[1].Value.ToUpperInvariant() : "";
             }
-            return new Release(version.Name,version.Code,lastDigest,path);
+            return new Release(version.Name,version.Code,lastDigest,path,version.PackageName);
         }
 
         bool SameSource(Board target)

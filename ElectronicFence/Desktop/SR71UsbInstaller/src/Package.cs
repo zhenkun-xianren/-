@@ -7,11 +7,21 @@ namespace RadarUsb
     internal sealed class Release
     {
         public const string Id = "com.sr71.radar";
+        public const string CameraId = "com.sr71.camerabench";
+        public readonly string PackageName;
+        public static string AppName(string id)
+        {
+            if (id == Id) return "SR71Radar 雷达主程序";
+            if (id == CameraId) return "CameraBench 后摄识别试验";
+            throw new InvalidDataException("仅支持 SR71Radar 雷达主程序和 CameraBench 后摄识别试验。");
+        }
+        public string App { get { return AppName(PackageName); } }
+        public bool Camera { get { return PackageName == CameraId; } }
         public readonly string Name;
         public readonly long Code;
         public readonly string Digest, ApkPath;
-        public Release(string name, long code, string digest="", string apkPath="")
-        { Name = name; Code = code; Digest = digest; ApkPath = apkPath; }
+        public Release(string name, long code, string digest="", string apkPath="", string packageName=Id)
+        { AppName(packageName); PackageName=packageName; Name = name; Code = code; Digest = digest; ApkPath = apkPath; }
         public string Certificate { get { return Approved.Certificate(this); } }
         public string Origin { get { return Certificate==Approved.Factory ? "原厂版" :
             Certificate==Approved.Local ? "本机版" : "未核验"; } }
@@ -24,26 +34,25 @@ namespace RadarUsb
             long code;
             if (result.Code != 0 || !m.Success || !long.TryParse(m.Groups[2].Value, out code))
                 throw new InvalidDataException("无法读取安装包。请确认文件完整，且是安卓 APK。");
-            if (m.Groups[1].Value != Id)
-                throw new InvalidDataException("这不是 SR71Radar 主程序。请重新选择电子围栏安装包。");
-            return new Release(m.Groups[3].Value, code);
+            return new Release(m.Groups[3].Value, code, packageName:m.Groups[1].Value);
         }
 
-        public static Release FromDevice(string dump)
+        public static Release FromDevice(string dump, string packageName=Id)
         {
+            AppName(packageName);
             // Use the active Packages section, never a disabled system package or a different application's version.
-            Match section = Regex.Match(dump, @"(?ms)^[ \t]*Package \[com\.sr71\.radar\][^\r\n]*\r?\n(?<body>.*?)(?=^[ \t]*Package \[|^\S|\z)");
+            Match section = Regex.Match(dump, @"(?ms)^[ \t]*Package \[" + Regex.Escape(packageName) + @"\][^\r\n]*\r?\n(?<body>.*?)(?=^[ \t]*Package \[|^\S|\z)");
             if (!section.Success) return null;
             string body = section.Groups["body"].Value;
             var code = Regex.Match(body, @"(?m)^\s*versionCode=(\d+)\b");
             var name = Regex.Match(body, @"(?m)^\s*versionName=([^\r\n]*)");
             long number;
             if (!code.Success || !name.Success || !long.TryParse(code.Groups[1].Value, out number)) return null;
-            return new Release(name.Groups[1].Value.Trim(), number);
+            return new Release(name.Groups[1].Value.Trim(), number, packageName:packageName);
         }
 
-        public bool IsOlderThan(Release current) { return current != null && Code < current.Code; }
-        public bool Same(Release b) { return b != null && Code == b.Code && Name == b.Name; }
+        public bool IsOlderThan(Release current) { return current != null && PackageName == current.PackageName && Code < current.Code; }
+        public bool Same(Release b) { return b != null && PackageName == b.PackageName && Code == b.Code && Name == b.Name; }
         public string Display { get { return String.IsNullOrWhiteSpace(Name) ? "版本号 " + Code : Name; } }
     }
 
@@ -73,7 +82,7 @@ namespace RadarUsb
                 }
                 held = File.OpenRead(copy);
                 var meta = Release.FromApk(tools.Manifest(Folder));
-                Version = new Release(meta.Name,meta.Code,tools.SnapshotDigest(held));
+                Version = new Release(meta.Name,meta.Code,tools.SnapshotDigest(held),packageName:meta.PackageName);
             }
             catch { Dispose(); throw; }
         }

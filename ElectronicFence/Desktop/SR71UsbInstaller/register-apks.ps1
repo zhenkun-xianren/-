@@ -19,16 +19,17 @@ foreach($file in $Apk){
     $lock=[IO.File]::OpenRead($path)
     try {
         $badging= & $aapt dump badging $path
-        if($LASTEXITCODE -ne 0 -or $badging[0] -cnotmatch "^package: name='com\.sr71\.radar' versionCode='(\d+)' versionName='([0-9.]+)'(?: |$)"){throw "Unexpected package: $path"}
-        $code=$Matches[1]; $name=$Matches[2]
+        if($LASTEXITCODE -ne 0 -or $badging[0] -cnotmatch "^package: name='(com\.sr71\.(?:radar|camerabench))' versionCode='(\d+)' versionName='([0-9.]+)'(?: |$)"){throw "Unexpected package: $path"}
+        $id=$Matches[1]; $code=$Matches[2]; $name=$Matches[3]
         $report= & $java '-Duser.language=en' -jar $jar verify --print-certs $path
         $signers=@($report | Where-Object { $_ -match '^Signer #\d+ certificate SHA-256 digest:' })
         if($LASTEXITCODE -ne 0 -or $signers.Count -ne 1 -or $signers[0] -notmatch '^Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})$'){throw "Invalid or multiple signatures: $path"}
         $cert=$Matches[1].ToUpperInvariant()
         if($cert -notin @('4FD4C4F4218B31DE7C0F811EE854A0002EA25C6360285804E90265367CB540C0','BB00E655BBA79A1E985E16BC79B6CA9F0EEEAE231880D1F58199E7167448E95B')){throw "Unrecognized signing certificate: $path"}
         $hash=(Get-FileHash -LiteralPath $path).Hash
-        $entries+="$hash $cert $code $name"
-        Write-Output "Verified $name ($code) $($cert.Substring(0,8))"
+        $suffix=if($id -ceq 'com.sr71.camerabench'){ " $id" }else{ '' }
+        $entries+="$hash $cert $code $name$suffix"
+        Write-Output "Verified $id $name ($code) $($cert.Substring(0,8))"
     } finally {$lock.Dispose()}
 }
 [IO.File]::WriteAllLines($outFile,[string[]]@($entries | Sort-Object -Unique),[Text.Encoding]::ASCII)

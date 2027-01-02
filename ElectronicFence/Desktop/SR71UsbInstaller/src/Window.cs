@@ -24,6 +24,11 @@ namespace RadarUsb
         Bridge bridge;
         Board board = new Board(Link.Missing), verified, selectedFor;
         Selection selected;
+        string TargetPackage
+        {
+            get { return selected!=null ? selected.Version.PackageName :
+                verified!=null ? verified.Current.PackageName : Release.Id; }
+        }
         bool busy, polling, closed, showResult;
         int epoch, ticks;
 
@@ -58,7 +63,7 @@ namespace RadarUsb
             };
             choose.Click += (s,e) => {
                 var picker = new OpenFileDialog {
-                    Title = "选择 SR71Radar 安装包",
+                    Title = "选择雷达主程序或后摄识别试验 APK",
                     Filter = "安卓安装包 (*.apk;*.apk.1.1)|*.apk;*.apk.1.1",
                     Multiselect = false, CheckFileExists = true, RestoreDirectory = true
                 };
@@ -111,8 +116,9 @@ namespace RadarUsb
 
         bool AskDowngrade(Release from, Release to)
         {
-            string text = String.Format("将 SR71Radar 从 {0}（版本号 {1}）降至 {2}（版本号 {3}）。\n\n" +
-                "安装会中断监测和报警。仅在车辆停机并独立驻车或台架维护时操作。\n" +
+            string text = String.Format("将 " + to.App + " 从 {0}（版本号 {1}）降至 {2}（版本号 {3}）。\n\n" +
+                (to.Camera ? "仅降级后摄识别试验，雷达程序不变。\n" :
+                "安装会中断监测和报警。仅在车辆停机并独立驻车或台架维护时操作。\n") +
                 "助手不会卸载或清除数据。旧版可能无法读取新版配置和记录，请先备份。\n\n是否继续降级？",
                 from.Display,from.Code,to.Display,to.Code);
             return MessageBox.Show(View,text,"确认降级安装",MessageBoxButton.YesNo,
@@ -123,12 +129,15 @@ namespace RadarUsb
         {
             bool canStart = verified != null && verified.Same(board);
             Release picked=canStart ? verified.Current : selected==null ? null : selected.Version;
-            Label("InstalledCaption").Text="板上版本"+(board.Current==null ? "" : board.Current.Badge);
+            Label("AppTarget").Text=picked==null ? "自动识别雷达或后摄 APK" : picked.App;
+            Label("AppTarget").ToolTip=picked==null ? null : picked.PackageName;
+            start.Content=picked!=null && picked.Camera ? "启动后摄试验" : "启动雷达程序";
+            Label("InstalledCaption").Text=(picked==null ? (board.PackageName==Release.CameraId ? "板上后摄版本" : "板上雷达版本") : "板上版本")+(board.Current==null ? "" : board.Current.Badge);
             Label("TargetCaption").Text=(canStart ? "本次安装版本" : "待安装版本")+(picked==null ? "" : picked.Badge);
             Label("InstalledCaption").ToolTip=board.Current==null ? null : board.Current.Certificate;
             Label("TargetCaption").ToolTip=picked==null ? null : picked.Certificate;
             choose.IsEnabled = !busy && tools != null;
-            install.IsEnabled = !busy && board.Ready && selected != null && !canStart;
+            install.IsEnabled = !busy && board.Ready && selected != null && board.PackageName==TargetPackage && !canStart;
             install.Content = selected!=null && selected.Transfer.Pending ? "继续下载" :
                 SwapSelected ? "准备换装" : DowngradeSelected ? "降级安装" : "一键下载";
             install.Visibility = canStart ? Visibility.Collapsed : Visibility.Visible;
@@ -154,9 +163,10 @@ namespace RadarUsb
         {
             if (showResult || busy) return;
             if (!board.Ready) Message("等待连接", wirelessMode ? "请先连接安卓板。首次使用可点击右上角「连接帮助」。" : "如未能识别设备，请点击右上角的「连接帮助」。", false, 0);
-            else if (selected == null) Message("请选择安装包", "只接受 SR71Radar 电子围栏程序。选择文件后，请核对文件名和版本。", false, 0);
+            else if (selected == null) Message("请选择安装包", "选择雷达或后摄 APK，助手会自动识别应用并读取对应版本。", false, 0);
             else if (SwapSelected) Message("签名不同，需卸载后换装", "先传包并校验，再单独确认卸载。换装会清除应用数据并中断监测，请停机备份。", true, 0);
             else if (DowngradeSelected) Message("已选择较低版本", "确认降级后保留数据覆盖安装。旧版可能无法读取新版数据，请先备份。", true, 0);
+            else if (selected.Version.Camera) Message("后摄识别试验 · 准备就绪", "仅安装或更新后摄应用，保留雷达主程序。安装后可单独启动。", false, 0);
             else if (board.Current!=null && (selected.Version.Certificate=="" || board.Current.Certificate==""))
                 Message("签名未核验，仅可尝试覆盖", "如需更换签名，请使用已收录两个版本的下载助手。普通覆盖失败不会卸载原程序。", true, 0);
             else Message("准备就绪", "请确认目标设备和安装包。点击「一键下载」后才会开始安装。", false, 0);
@@ -208,7 +218,7 @@ namespace RadarUsb
                 }
             }
             if (verified != null && (!verified.Same(next) ||
-                (next.Current != null && !verified.Current.Same(next.Current))))
+                !verified.Current.Same(next.Current)))
             {
                 verified = null;
                 showResult = false;
@@ -279,13 +289,15 @@ namespace RadarUsb
                     return;
                 }
                 Board previous = board;
+                string packageName=TargetPackage;
                 var next = await Task.Run(() => {
                     lock (wire)
                     {
                         var probe = active.Detect(false);
                         if (!probe.Ready) return probe;
-                        if (full || !probe.Same(previous) || (++ticks % 6 == 0)) return active.Detect(true);
-                        return new Board(Link.Ready, probe.Serial, probe.Route, probe.Model, previous.Current,probe.Address);
+                        if (full || previous.PackageName!=packageName || !probe.Same(previous) || (++ticks % 6 == 0))
+                            return active.Detect(true,packageName:packageName);
+                        return new Board(Link.Ready, probe.Serial, probe.Route, probe.Model, previous.Current,probe.Address,packageName);
                     }
                 });
                 if (!closed && stamp == epoch)
@@ -319,9 +331,18 @@ namespace RadarUsb
                 Label("Filename").Text = selected.FileName;
                 Label("Filename").ToolTip = file;
                 Label("Target").Text = selected.Version.Display;
+                if (board.Ready && board.PackageName!=TargetPackage)
+                {
+                    // Keep the transport pinned while switching the package being inspected.
+                    string packageName=TargetPackage;
+                    var active=bridge;
+                    var next=await Task.Run(()=>{lock(wire)return active.Detect(true,packageName:packageName);});
+                    Display(next);
+                }
             }
             catch (Exception ex)
             {
+                ClearFile();
                 Label("Filename").Text = "请重新选择 APK 文件";
                 Error("无法使用这个文件", ex.Message);
             }
@@ -330,7 +351,7 @@ namespace RadarUsb
 
         internal async void InstallSelected()
         {
-            if (busy || selected == null || !board.Same(selectedFor) || verified != null) return;
+            if (busy || selected == null || !board.Same(selectedFor) || board.PackageName!=TargetPackage || verified != null) return;
             Board target = board;
             bool swap = SwapSelected;
             bool downgrade = !swap && DowngradeSelected;
@@ -381,7 +402,7 @@ namespace RadarUsb
         {
             if (busy || verified == null || !verified.Same(board)) return;
             Board target = verified;
-            Working("正在启动 SR71Radar");
+            Working("正在启动 " + target.Current.App);
             try
             {
                 var result = await Task.Run(() => { lock (wire) return bridge.Start(target); });

@@ -117,6 +117,7 @@ namespace RadarUsb
             if(service!=null && (request || service.LiveRoute!=null))
             {
                 Bridge recovered=null;
+                string packageName=TargetPackage;
                 var found=await Task.Run(()=>{
                     lock(wire)
                     {
@@ -129,7 +130,7 @@ namespace RadarUsb
                         }
                         if(service==null || service.LiveRoute==null) return null;
                         recovered=new Bridge(tools,wireless,service);
-                        return recovered.Detect(true);
+                        return recovered.Detect(true,packageName:packageName);
                     }
                 });
                 if(closed || stamp!=epoch) return;
@@ -353,6 +354,7 @@ namespace RadarUsb
             field.Clear();
             bool pair=quick || pairing;
             if(!quick) Unbind();
+            string packageName=quick ? Release.Id : TargetPackage;
             Working(pair?"正在与安卓板配对":"正在连接安卓板");
             if(quick) QuickMessage("正在配对，请保持安卓板的配对弹窗打开。");
             else Tip(pair?"请勿关闭配对弹窗。":"正在核对无线连接，请稍候…");
@@ -371,7 +373,7 @@ namespace RadarUsb
                         for(int i=0;i<4;++i)
                         {
                             if(i!=0) Thread.Sleep(400);
-                            found=request.Detect(true);
+                            found=request.Detect(true,packageName:packageName);
                             if(found.Ready) break;
                         }
                         return found;

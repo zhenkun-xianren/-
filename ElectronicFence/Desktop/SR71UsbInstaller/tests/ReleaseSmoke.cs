@@ -153,7 +153,8 @@ static class ReleaseSmoke
                 var version=type.GetField("Version").GetValue(selection);
                 var name=version.GetType().GetField("Name").GetValue(version);
                 var code=version.GetType().GetField("Code").GetValue(version);
-                Console.WriteLine("Read-only package check: "+Path.GetFileName(file)+" -> "+name+" ("+code+")"+version.GetType().GetProperty("Badge").GetValue(version,null));
+                var package=(string)version.GetType().GetField("PackageName").GetValue(version);
+                Console.WriteLine("Read-only package check: "+Path.GetFileName(file)+" -> "+package+" "+name+" ("+code+")"+version.GetType().GetProperty("Badge").GetValue(version,null));
                 if(requireApproved && String.IsNullOrEmpty((string)version.GetType().GetProperty("Certificate").GetValue(version,null)))
                 {
                     Console.Error.WriteLine("Release missing from embedded catalogue: "+Path.GetFileName(file));

@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="SR71Radar  ·  安卓板下载助手" Width="770" Height="786" MinWidth="660" MinHeight="490"
+ Title="安卓板下载助手  ·  雷达与后摄" Width="770" Height="786" MinWidth="660" MinHeight="490"
  WindowStartupLocation="CenterScreen" Background="#F1F5F8" FontFamily="Microsoft YaHei UI, Microsoft YaHei"
  FontSize="14" Foreground="#162F43" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
  <Window.Resources>
@@ -66,14 +66,14 @@
     <StackPanel Orientation="Horizontal">
      <TextBlock Text="安卓板下载助手" FontWeight="Bold" FontSize="21"/>
      <Rectangle Width="1" Fill="#D4DFE7" Height="20" Margin="16,0"/>
-     <TextBlock Text="SR71Radar" FontSize="16" FontFamily="Segoe UI" FontWeight="SemiBold" Foreground="#456177"/>
+     <TextBlock Text="雷达与后摄" FontSize="15" FontWeight="SemiBold" Foreground="#456177"/>
     </StackPanel>
    </DockPanel>
   </Border>
   <Border DockPanel.Dock="Bottom" Background="#F1F5F8" Padding="27,6,27,15">
    <DockPanel>
-        <TextBlock DockPanel.Dock="Right" FontFamily="Segoe UI" Foreground="#5C7385" FontSize="12" Text="v1.2.11"/>
-    <TextBlock Style="{StaticResource Sub}" Text="仅用于 SR71Radar 电子围栏软件   ·   USB / 电脑热点 / 手机热点及局域网" FontSize="12"/>
+        <TextBlock DockPanel.Dock="Right" FontFamily="Segoe UI" Foreground="#5C7385" FontSize="12" Text="v1.3.0"/>
+    <TextBlock Style="{StaticResource Sub}" Text="雷达主程序 / 后摄识别试验   ·   USB / 电脑热点 / 手机热点及局域网" FontSize="12"/>
    </DockPanel>
   </Border>
   <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Padding="24,20,24,0">
@@ -164,7 +164,10 @@
     </Border>
     <Border Style="{StaticResource Card}">
      <StackPanel>
-      <TextBlock Text="安装包" FontWeight="SemiBold" FontSize="17"/>
+      <DockPanel>
+       <TextBlock Text="安装包" FontWeight="SemiBold" FontSize="17" DockPanel.Dock="Left"/>
+       <TextBlock x:Name="AppTarget" Text="自动识别雷达或后摄 APK" Foreground="#006E5C" FontWeight="SemiBold" Margin="18,0,0,0" HorizontalAlignment="Right"/>
+      </DockPanel>
       <DockPanel Margin="0,13,0,17">
        <Button x:Name="Choose" DockPanel.Dock="Right" Content="选择 APK…" Foreground="#036956" Background="#E6F6F0" BorderBrush="#B7E4D7" Height="43" MinWidth="116" Margin="10,0,0,0"/>
        <Border BorderBrush="#D9E3EA" BorderThickness="1" Background="#F8FAFC" CornerRadius="7" Padding="12,0">

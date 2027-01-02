@@ -301,6 +301,7 @@ namespace RadarUsb
                 Unit(sample);
                 DowngradeTests(sample);
                 SwapTests(sample);
+                DualTests(sample);
                 WirelessUnit(sample);
                 RotationUnit();
                 var tools=new Tools(Path.GetFullPath(@"work\test-工具"));
