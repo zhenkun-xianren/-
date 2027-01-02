@@ -72,7 +72,7 @@
   </Border>
   <Border DockPanel.Dock="Bottom" Background="#F1F5F8" Padding="27,6,27,15">
    <DockPanel>
-        <TextBlock DockPanel.Dock="Right" FontFamily="Segoe UI" Foreground="#5C7385" FontSize="12" Text="v1.2.9"/>
+        <TextBlock DockPanel.Dock="Right" FontFamily="Segoe UI" Foreground="#5C7385" FontSize="12" Text="v1.2.10"/>
     <TextBlock Style="{StaticResource Sub}" Text="仅用于 SR71Radar 电子围栏软件   ·   USB / 电脑热点 / 手机热点及局域网" FontSize="12"/>
    </DockPanel>
   </Border>
