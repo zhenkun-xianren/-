@@ -2,6 +2,8 @@ package com.sr71.distance;
 
 import com.sr71.camerabench.DistanceFixture;
 import com.sr71.link.DistanceWire;
+import com.sr71.link.CalState;
+import com.sr71.link.CalState.*;
 import com.sr71.link.DistanceWire.Sample;
 import java.net.*;
 import java.util.concurrent.*;
@@ -17,6 +19,30 @@ public final class LinkTest {
             if(s!=null && s.state.equals(state))return s;
         }
         throw new AssertionError("Missing "+state);
+    }
+    static CalState next(BlockingQueue<CalState> q,String previous)throws Exception{
+        long end=now()+4000;
+        while(now()<end){
+            CalState reply=q.poll(200,TimeUnit.MILLISECONDS);
+            if(reply!=null && !reply.token.equals(previous))return reply;
+        }
+        throw new AssertionError("No calibration acknowledgement");
+    }
+    static void calibrate(DistanceClient client)throws Exception{
+        BlockingQueue<CalState> status=new LinkedBlockingQueue<>();
+        client.watch(status::offer);
+        CalState s=next(status,"");check(s.phase==Phase.READY);
+        client.send(new Command(s.token,Op.START,0));s=next(status,s.token);
+        for(int i=0;i<5;i++){
+            check(s.phase==Phase.STEP && s.step==i);
+            client.send(new Command(s.token,Op.SNAP,i==4?170:200));
+            s=next(status,s.token);
+        }
+        check(s.phase==Phase.REVIEW&&s.first==200&&s.second==170);
+        client.send(new Command(s.token,Op.SAVE,0));s=next(status,s.token);
+        check(s.phase==Phase.SAVED);
+        client.watch(null);
+        System.out.println("Calibration request, five samples, review, commit and ACK passed");
     }
     public static void main(String[] args)throws Exception{
         InetAddress local=InetAddress.getByAddress(new byte[]{127,0,0,1});
@@ -60,6 +86,7 @@ public final class LinkTest {
                         frame.set(Sample.empty("LIVE","NONE",now()));
                         check(await(inbox,"NONE").dm==0);
                         System.out.println("Calibration, resume, live and clear passed");
+                        calibrate(phone);
                     }
                     phone.close();listening.get(2,TimeUnit.SECONDS);
                 }

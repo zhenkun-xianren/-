@@ -4,6 +4,9 @@ import android.graphics.*;
 import android.view.*;
 import android.widget.*;
 import com.sr71.link.DistanceWire;
+import com.sr71.link.CalState;
+import com.sr71.link.CalState.*;
+import com.sr71.link.CalibrationPanel;
 import com.sr71.link.DistanceWire.Sample;
 import java.io.*;
 import org.junit.*;
@@ -70,6 +73,41 @@ public class DistanceUiTest {
             assertNotNull(find(root,"改用热点自动连接"));
             find(root,"取消").performClick();
         }
+    }
+    @Test public void calibrationControls() throws Exception {
+        try(var controller=Robolectric.buildActivity(DistanceActivity.class).setup()){
+            DistanceActivity a=controller.get();
+            java.util.List<Command> commands=new java.util.ArrayList<>();
+            CalibrationPanel panel=new CalibrationPanel(a,true,commands::add,()->{});
+            String token=DistanceWire.nonce().substring(0,16);
+            panel.display(new CalState(token,Phase.STEP,Note.OK,0,0,0,0,0));
+            draw(panel,"center",380,418);
+            find(panel,"采集当前点").performClick();assertEquals(Op.SNAP,commands.get(0).op);
+            panel.display(new CalState(token,Phase.STEP,Note.OK,4,0,200,0,0));
+            for(int i=0;i<6;i++)find(panel,"减少 5 厘米").performClick();
+            draw(panel,"offset",380,490);
+            find(panel,"采集当前点").performClick();assertEquals(170,commands.get(1).cm);
+            panel.display(new CalState(token,Phase.REVIEW,Note.OK,5,0,200,170,2));
+            draw(panel,"review",380,440);
+            find(panel,"保存并应用").performClick();
+            assertEquals(2,commands.size());
+            org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog().getButton(-1).performClick();
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+            assertEquals(Op.SAVE,commands.get(2).op);
+            panel.display(new CalState(token,Phase.SAVED,Note.OK,5,0,200,170,2));
+            assertNotNull(find(panel,"已保存到安卓板"));
+            panel.offline();assertNull(find(panel,"保存并应用"));
+        }
+    }
+    @Test public void wireRevision(){
+        String pin=DistanceWire.pin(),nonce=DistanceWire.nonce();
+        DistanceWire w=new DistanceWire(pin);
+        CalState step=new CalState(nonce.substring(0,16),Phase.REVIEW,Note.OK,5,0,200,170,2);
+        String q=w.query(nonce,new Command(step.token,Op.SAVE,170));
+        assertNull(w.calibration(q.replace("SAVE","CANCEL"),x->step));
+        String reply=w.calibration(q,x->step);assertTrue(reply.length()<=DistanceWire.MAX);
+        assertNull(w.response(reply,DistanceWire.nonce()));
+        assertEquals(step.fields(),w.response(reply,nonce).fields());
     }
     @Test public void onlyPrivateHotspot(){
         assertNull(DistanceWire.address("localhost"));

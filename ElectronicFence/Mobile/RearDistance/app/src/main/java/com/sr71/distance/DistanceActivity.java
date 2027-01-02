@@ -1,6 +1,8 @@
 package com.sr71.distance;
 
 import android.app.*;
+import com.sr71.link.CalState;
+import com.sr71.link.CalibrationPanel;
 import android.os.*;
 import android.view.*;
 import android.graphics.*;
@@ -25,7 +27,11 @@ public final class DistanceActivity extends Activity {
     private long last=-1, began;
     private Sample sample;
     private boolean resumed;
-    private Dialog sheet;
+    private Dialog sheet,guideDialog;
+    private CalibrationPanel guide;
+    private long lastGuide;
+    private TextView calibrate;
+    private CalState guideState;
     private int dp(int x){return Math.round(x*getResources().getDisplayMetrics().density);}
     private GradientDrawable bg(int color,int radius){
         GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));return g;
@@ -78,7 +84,13 @@ public final class DistanceActivity extends Activity {
         TextView ref=text("后摄正下方至脚下的地面估距",13,DIM,false);
         add(root,ref,F,W,14,0);
         action=button("连接安卓板",v->pair());
-        add(root,action,F,dp(54),18,0);
+        LinearLayout controls=new LinearLayout(this);
+        add(controls,action,0,F,0,1);
+        calibrate=button("现场校准",v->openGuide());
+        calibrate.setBackground(bg(PANEL,16));calibrate.setTextColor(MINT);
+        add(controls,calibrate,0,F,0,1);
+        ((LinearLayout.LayoutParams)calibrate.getLayoutParams()).leftMargin=dp(10);
+        add(root,controls,F,dp(54),18,0);
         secondary=text("仅供调试，不参与报警或制动",13,DIM,false);
         secondary.setOnClickListener(v->{if(!code.isEmpty())disconnect();});
         add(root,secondary,F,dp(48),1,0);
@@ -91,6 +103,8 @@ public final class DistanceActivity extends Activity {
     }
     private void waiting(boolean lost){
         boolean set=!code.isEmpty();
+        calibrate.setVisibility(set?View.VISIBLE:View.GONE);
+        calibrate.setEnabled(false);calibrate.setAlpha(.46f);
         header(!set?"未连接":lost?"正在重连":"连接中","后摄识别",set?GOLD:DIM);
         dial.set(0,"—","米",DIM);
         hint.setText(!set?"在安卓板开启「距离共享」\n输入板上显示的 8 位连接码":
@@ -103,6 +117,7 @@ public final class DistanceActivity extends Activity {
     }
     void render(Sample s){
         boolean replay=s.feed.equals("REPLAY");
+        calibrate.setVisibility(View.VISIBLE);calibrate.setEnabled(true);calibrate.setAlpha(1f);
         int color=replay?GOLD:MINT;
         header("已连接",replay?"录像回放 · 非实时":s.feed.equals("LIVE")?"后摄实测":"安卓板已连接",color);
         String label="—",unit="米",note;
@@ -120,6 +135,7 @@ public final class DistanceActivity extends Activity {
             case "STALE":note="画面或识别中断，等待新结果";break;
             default:note=s.feed.equals("IDLE")?"请在安卓板连接后摄或选择录像":"等待新的识别结果";
         }
+        if(guideState!=null&&guideState.editing())note="现场校准中，正在等待五点采样完成";
         dial.set(s.dm,label,unit,color);hint.setText(note);
         action.setText("连接设置");secondary.setClickable(true);
         secondary.setTextColor(WHITE);secondary.setText("断开连接");
@@ -128,7 +144,12 @@ public final class DistanceActivity extends Activity {
     private final Runnable check=new Runnable(){
         public void run(){
             if(!resumed || code.isEmpty())return;
-            expire(SystemClock.elapsedRealtime());ui.postDelayed(this,100);
+            long now=SystemClock.elapsedRealtime();
+            expire(now);
+            if(guide!=null&&lastGuide>0&&now-lastGuide>=2000){
+                lastGuide=0;guideState=null;guide.offline();
+            }
+            ui.postDelayed(this,100);
         }
     };
     void accept(Sample s,long now){
@@ -142,7 +163,31 @@ public final class DistanceActivity extends Activity {
             render(Sample.empty(sample.feed,"STALE",now));sample=null;
         }
     }
+    void openGuide(){
+        if(guideDialog!=null)return;
+        Dialog d=new Dialog(this,android.R.style.Theme_Material_Dialog_NoActionBar);
+        guideDialog=d;
+        guide=new CalibrationPanel(this,true,cmd->{
+            if(client!=null && lastGuide>0 && SystemClock.elapsedRealtime()-lastGuide<2000)client.send(cmd);
+        },d::dismiss);
+        d.setContentView(guide);d.getWindow().setBackgroundDrawable(bg(PANEL,16));
+        d.setOnDismissListener(v->{
+            if(client!=null)client.watch(null);
+            guide=null;guideState=null;guideDialog=null;lastGuide=0;
+        });
+        d.show();d.getWindow().setLayout(Math.min(dp(410),getResources().getDisplayMetrics().widthPixels-dp(28)),W);
+        DistanceClient session=client;
+        if(session!=null)session.watch(status->{
+            long at=SystemClock.elapsedRealtime();
+            ui.post(()->{
+                if(client==session&&guideDialog==d&&SystemClock.elapsedRealtime()-at<1000){
+                    guideState=status;lastGuide=at;guide.display(status);
+                }
+            });
+        });
+    }
     private void halt(){
+        if(guideDialog!=null)guideDialog.dismiss();
         ui.removeCallbacks(check);
         if(client!=null){client.close();client=null;}
         sample=null;last=-1;
