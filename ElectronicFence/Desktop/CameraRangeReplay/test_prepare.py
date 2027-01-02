@@ -41,7 +41,8 @@ class CaptureTests(unittest.TestCase):
                     self.assertNotIn("<", raw)
                     self.assertEqual(json.loads(raw), [{"clips": sample["clips"]}, expected])
                     self.assertEqual(json.loads(source.read_text(encoding="utf-8")), sample)
-                    for marker in ["%%CALIBRATION%%", "%%ENGINE%%", "%%UI%%", "%%SAMPLES%%"]:
+                    for marker in ["%%CALIBRATION%%", "%%ENGINE%%", "%%NEAR%%",
+                                   "%%PRESENCE%%", "%%UI%%", "%%SAMPLES%%"]:
                         self.assertNotIn(marker, html)
 
 

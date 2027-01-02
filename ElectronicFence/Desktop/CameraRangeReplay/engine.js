@@ -41,14 +41,17 @@ const RangeModel = (() => {
             Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
     return u/Math.max(1,(a[2]-a[0])*(a[3]-a[1])+(b[2]-b[0])*(b[3]-b[1])-u);
   };
+  function summarize(boxes,pending={}){
+    const flags=Object.keys(pending);
+    return {count:boxes.length-flags.length,review:flags.map(k=>reasons[pending[k]]||'待复核').join('、')};
+  }
   function series(clip,mode,profile,filter,fps){
     if(clip.poseUncertain)profile=null;
     let last=null,history=[];
     return clip.frames.map(([time,boxes],j)=>{
       const pending=clip.personReview?.[j]||{};
       const flags=Object.keys(pending);
-      const count=boxes.length-flags.length;
-      const review=flags.map(k=>reasons[pending[k]]||'待复核').join('、');
+      const {count,review}=summarize(boxes,pending);
       const p=choose(boxes,clip.zone,mode,profile,pending), box=boxes[p.id];
       if(mode==='nearest'&&p.v!==null&&flags.some(k=>pending[k]!=='duplicate'&&boxes[k][3]>=box[3])){
         p.v=null;p.why='最近目标待确认';
@@ -63,6 +66,6 @@ const RangeModel = (() => {
       return {...p,value:median,count,review};
     });
   }
-  return {read,label,choose,series};
+  return {read,label,choose,series,summarize,overlap};
 })();
 if(typeof module!=='undefined') module.exports=RangeModel;

@@ -147,6 +147,7 @@ def render(out):
                      sort_keys=True, allow_nan=False)
     html = (HERE / "view.html").read_text(encoding="utf-8")
     for token, filename in [("%%CSS%%", "view.css"), ("%%ENGINE%%", "engine.js"),
+                            ("%%NEAR%%", "near-zone.js"), ("%%PRESENCE%%", "presence.js"),
                             ("%%CALIBRATION%%", "calibration.js"), ("%%UI%%", "view.js")]:
         html = html.replace(token, (HERE / filename).read_text(encoding="utf-8"))
     html = html.replace("%%SAMPLES%%", raw.replace("<", r"\u003c"))

@@ -30,6 +30,19 @@ const RangeCalibration = (() => {
     const residual=Math.max(...list.map(p=>Math.abs(a/(p.y-b)-p.d)));
     return {a,b,points:list,residual};
   }
+  // Three observations on one transverse line, ordered by image column.
+  // Keep the original longitudinal fit separate from this approximate correction.
+  function lateral(line) {
+    const {depth,center,left,right}=line||{};
+    if(![depth,center,left?.x,right?.x,left?.offset,right?.offset].every(Number.isFinite)||
+       depth<.5||depth>20||!(left.x>1&&left.x<center&&center<right.x&&right.x<767)||
+       left.offset<.2||right.offset<.2||left.offset>20||right.offset>20)
+      throw Error('请核对同一横线上的中间位置和两侧实测点。');
+    const a=depth*(center-left.x)/left.offset,b=depth*(right.x-center)/right.offset;
+    if(Math.min(a,b)<50||Math.max(a,b)>5000||Math.max(a,b)>1.5*Math.min(a,b))
+      throw Error('两侧横移标定不一致，请复核。');
+    return {center,focal:depth*(right.x-left.x)/(left.offset+right.offset)};
+  }
   function decode(context,file) {
     const expected=identity(context);
     if(file?.format!==format)throw Error('标定文件版本不匹配。旧标定须核实原机位后重新取点。');
@@ -41,10 +54,12 @@ const RangeCalibration = (() => {
       throw Error('请提供三个有效的标定点。');
     const model=fit(file.points);
     if(model.residual>.5)throw Error('标定点回算偏差过大，请重新标定。');
+    if(file.transverse!==undefined)model.lateral=lateral(file.transverse);
     return model;
   }
-  function encode(context,points) {
+  function encode(context,points,transverse) {
     const packet={format,context:identity(context),points};
+    if(transverse!==undefined)packet.transverse=transverse;
     packet.points=decode(context,packet).points;
     return packet;
   }

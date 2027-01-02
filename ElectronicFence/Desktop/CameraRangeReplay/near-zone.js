@@ -1,7 +1,8 @@
 'use strict';
 // Offline experiment only. Inputs are person boxes in the existing 768 x 432 view.
 // No detection, actuator output, image labels or known test distances enter this stage.
-const M=require('./engine.js');
+const NearZone=(()=>{
+const M=typeof module!=='undefined'?require('./engine.js'):RangeModel;
 const LIMIT=3, BAND=0.5;
 const W=768,H=432,BOTTOM=H-8;
 
@@ -63,4 +64,6 @@ function review(clip,profile,fps){
   return states;
  });
 }
-module.exports={review};
+return {review};
+})();
+if(typeof module!=='undefined')module.exports=NearZone;

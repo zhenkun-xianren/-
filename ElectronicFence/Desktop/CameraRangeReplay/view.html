@@ -27,12 +27,20 @@
 <div class="under"><span id="note"></span><span id="size"></span></div>
 </section>
 <aside>
-<div class="switch"><button id="nearest">纵向最近</button><button id="fixed">指定站位</button></div>
+<div class="switch"><button id="zones">全画面</button><button id="nearest">纵向最近</button><button id="fixed">指定站位</button></div>
+<div class="zones">
+<div id="basis" class="over"></div>
+<div class="band" id="near"><span>3 米内</span><strong>—</strong></div>
+<div class="band" id="wide"><span>5 米内</span><strong>—</strong></div>
+<div id="zoneNote"></div>
+</div>
+<div class="detail" id="detail" hidden>
 <div class="over" id="rangeCaption">估算纵向距离</div>
 <div id="distance"></div><div id="reason"></div>
 <div class="pair"><div>检出人员<strong id="num"></strong></div><div>检测分数<strong id="score"></strong></div></div>
 <div class="pair"><div>框底位置<strong id="bottom"></strong></div><div>原始估算<strong id="raw"></strong></div></div>
 <label><input type="checkbox" id="smooth" checked> 连续三帧取中位数</label>
+</div>
 <label><input type="checkbox" id="guides" checked> 显示标定距离参考线</label>
 <div id="profile"></div>
 </aside>
@@ -48,12 +56,14 @@
 <section id="stats">
 <div class="row wrap"><h2>整段记录</h2><span class="grow"></span><span id="tally"></span></div>
 <svg id="plot" viewBox="0 0 1000 132" role="img" aria-label="采样时间与纵向估算距离"></svg>
-<div class="row wrap"><small>纵轴为米，横轴为播放进度。浅灰短线表示无有效读数，点击图表跳转。</small><span class="grow"></span><b id="avg"></b></div>
+<div class="row wrap"><small id="plotHelp"></small><span class="grow"></span><b id="avg"></b></div>
 </section>
-<footer>以人员框底边估计纵向距离。多人时按纵向选取，未测算横向距离。指定站位按画面区域筛选，无法识别个人身份。脚部遮挡、地面起伏和摄像头转动均可能造成偏差。录像回放不验证现场安全性能。</footer>
+<footer>全画面逐人判断，3 米内也计入 5 米内。两档各向外留 10 厘米余量。横向标定可用时，弧线表示估算的地面距离。单人复查仍显示纵向距离。遮挡、地面起伏和机位变化均可能造成偏差。未检出不能证明无人。</footer>
 </main>
 <script>const [dataset,calibrationFile]=%%SAMPLES%%;</script>
 <script>%%CALIBRATION%%</script>
 <script>%%ENGINE%%</script>
+<script>%%NEAR%%</script>
+<script>%%PRESENCE%%</script>
 <script>%%UI%%</script>
 </body></html>
