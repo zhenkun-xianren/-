@@ -134,7 +134,7 @@ namespace RadarUsb
                 r.Has("write failed") || r.Has("read failed") || r.Has("reset by peer") || r.Has("broken pipe") || r.Has("protocol fault"))
                 return new Outcome("安装结果未确认", "连接中断或超时。请重新连接并核对板上版本，不要连续重复安装。");
             if (r.Has("UPDATE_INCOMPATIBLE") || r.Has("signatures do not match") || r.Has("SHARED_USER_INCOMPATIBLE"))
-                return new Outcome("安卓系统拒绝覆盖", "安装包与板上应用的签名不兼容。未卸载原程序。请重新检测，仅已核验的发布包可换装。");
+                return new Outcome("签名不兼容，无法覆盖", "原程序已保留。请用已收录两版安装包的下载助手，确认显示「准备换装」后再操作。");
             if (r.Has("VERSION_DOWNGRADE")) return downgrade
                 ? new Outcome("安卓系统不允许降级", "已请求保留数据降级，系统仍拒绝。请检查板上应用是否可调试，或选择同版及以上安装包。未卸载原程序。")
                 : new Outcome("需要确认降级", "请重新检测板上版本，核对后点击「降级安装」。未卸载原程序。");

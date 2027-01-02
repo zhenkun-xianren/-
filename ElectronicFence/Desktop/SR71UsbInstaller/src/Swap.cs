@@ -102,6 +102,26 @@ namespace RadarUsb
                 ";; *) echo SR71_REMOVE_FAILED; exit 1;; esac\"";
         }
 
+        bool EnoughDataSpace(Board target,long size)
+        {
+            if(size<=0 || size>long.MaxValue/2) return false;
+            var disk=tools.Adb(target.Prefix+"shell df -k /data",12);
+            if(disk.Code!=0) return false;
+            var space=Regex.Match(disk.Out,@"(?m)^\S+\s+\d+\s+\d+\s+(\d+)\s+\d+%\s+/data\s*$");
+            long free;
+            if(space.Success)
+                return long.TryParse(space.Groups[1].Value,out free) && free>=2*((size+1023)/1024);
+
+            // On RK3568 df can print a bind mount under /mnt/installer. Query /data
+            // itself for available blocks and the fundamental block size instead.
+            var stat=tools.Adb(target.Prefix+"shell stat -f -c %a:%S /data",12);
+            var blocks=Regex.Match(stat.Out,@"\A([0-9]+):([0-9]+)\z");
+            long unit;
+            if(stat.Code!=0 || !blocks.Success || !long.TryParse(blocks.Groups[1].Value,out free) ||
+                !long.TryParse(blocks.Groups[2].Value,out unit) || unit<=0) return false;
+            return free >= 1+(2*size-1)/unit;
+        }
+
         Outcome Swap(Board target,Selection selected,Action<string> phase,Action<long,long> progress,
             Func<Board,Release,bool> confirm)
         {
@@ -122,11 +142,7 @@ namespace RadarUsb
                 if(users.Code!=0 || Regex.Matches(users.Out,@"UserInfo\{").Count!=1 ||
                     !users.Out.Contains("UserInfo{0:"))
                     return new Outcome("未确认单用户环境","完整卸载会影响所有用户。未能确认板上只有主用户，未卸载原程序。");
-                Reply disk=tools.Adb(target.Prefix+"shell df -k /data",12);
-                var space=Regex.Match(disk.Out,@"(?m)^\S+\s+\d+\s+\d+\s+(\d+)\s+\d+%\s+/data\s*$");
-                long free;
-                if(disk.Code!=0 || !space.Success || !long.TryParse(space.Groups[1].Value,out free) ||
-                    free < 2*((transfer.Size+1023)/1024))
+                if(!EnoughDataSpace(target,transfer.Size))
                     return new Outcome("未确认有足够空间","未卸载。请检查 /data 剩余空间，暂存后至少留出两倍安装包大小。");
                 phase("文件已校验，等待确认换装");
                 if(!confirm(target,selected.Version))

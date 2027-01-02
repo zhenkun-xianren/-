@@ -11,6 +11,8 @@ namespace RadarUsb
         public const string Factory151="74B040A50EF79FD1C9318AB9AF607621132D90AE3B463FC5C9F766DB7EDD3656";
         public const string Local151="C01B9DC19FF273B345AEAC683ADB5A50D57556D4E364F1BEE1783938C48ECAB8";
         public const string Local158="DF770C9F19DEB99BD7679A76BC4BE6D3D97F1DCD38513663EB94BCB50E12FCA8";
+        public const string Local1515="0854DF0587A7F3D9D4A19A249E6793710DD668661F5DC3068EC144FF6E9B9955";
+        public Reply DataStat;
         public string Prior=Local158, Readback, LastCommand;
         public string Base="/data/app/~~demo-Q==/com.sr71.radar-g1_A==/base.apk";
         public bool Usb=true, Full, SecondUser;
@@ -41,7 +43,8 @@ namespace RadarUsb
                 (SecondUser ? "\nUserInfo{10:Work:30}" : ""));
             if(args==prefix+"df -k /data")
                 return new Reply(0,"Filesystem 1K-blocks Used Available Use% Mounted on\n/dev/block/demo 12345678 42 "+
-                    (Full ? "0":"4567890")+" 32% /data");
+                    (Full ? "0":"4567890")+" 32% "+(DataStat==null ? "/data" : "/mnt/installer/0/emulated/0/Android/obb"));
+            if(args==prefix+"stat -f -c %a:%S /data" && DataStat!=null) return DataStat;
             if(args.StartsWith(prefix,StringComparison.Ordinal) && args.Contains("pm uninstall"))
             {
                 if(Remote.Length==0) throw new Exception("not staged");
@@ -102,6 +105,24 @@ namespace RadarUsb
             }
             var reverse=new SwapFixture{Before=raw,Prior=SwapFixture.Factory151,TestDigest=SwapFixture.Local151};
             Check(Simulate(reverse,sample,(b,r)=>true).Ok && reverse.Swaps==1,"factory to local even at equal version");
+            foreach(bool usb in new[]{true,false})
+            {
+                var rk=new SwapFixture{Usb=usb,Before=raw,Prior=SwapFixture.Factory151,
+                    Package=new Release("1.5.15",25),TestDigest=SwapFixture.Local1515,DataStat=new Reply(0,"102400:4096")};
+                int approvals=0;
+                var installed=Simulate(rk,sample,(b,r)=>{approvals++; return b.Current.Certificate==Approved.Factory &&
+                    r.Certificate==Approved.Local && r.Code==25 && r.Name=="1.5.15";});
+                Check(installed.Ok && approvals==1 && rk.Swaps==1 && rk.Installs==0 && rk.Starts==0 &&
+                    installed.Device.Current.Digest==SwapFixture.Local1515 && rk.LastCommand.Contains("pm uninstall --versionCode 11 "),
+                    (usb?"USB":"Wireless")+" RK3568 factory 1.5.1 -> local 1.5.15 with explicit confirmation");
+            }
+            foreach(var stat in new[]{new Reply(0,"0:4096"),new Reply(0,"1:1"),new Reply(0,"99:0"),
+                new Reply(0,"broken"),new Reply(0,"-1:4096"),new Reply(1,"9999:4096"),new Reply(0,"1:4096\n2:4096")})
+            {
+                var uncertain=new SwapFixture{DataStat=stat};
+                Check(Simulate(uncertain,sample,(b,r)=>{throw new Exception("unsafe space check");}).Title.Contains("空间") &&
+                    uncertain.Swaps==0,"unknown or insufficient /data must not authorize removal");
+            }
             var normal=new SwapFixture{TestDigest=SwapFixture.Local151};
             Check(Simulate(normal,sample,(b,r)=>false).Ok && normal.Swaps==0 && normal.Installs==1 && normal.LastDowngrade,
                 "same certificate keeps existing downgrade workflow");
@@ -142,7 +163,13 @@ namespace RadarUsb
                 Check(!pipe.Install(original,item,s=>{},null,false,accept).Ok && ask==0 && item.Transfer.Pending,"no consent during partial transfer");
                 Check(pipe.Install(original,item,s=>{},null,false,accept).Ok && ask==1 && paused.Swaps==1,"resumed transfer prompts only after hash");
             }
-            var test=new SwapFixture();
+            SwapUi(sample,new SwapFixture(),"本机版","原厂版","signer-swap");
+            SwapUi(sample,new SwapFixture{Before=raw,Prior=SwapFixture.Factory151,Package=new Release("1.5.15",25),
+                TestDigest=SwapFixture.Local1515,DataStat=new Reply(0,"102400:4096")},"原厂版","本机版","factory-to-1515");
+        }
+
+        static void SwapUi(string sample,SwapFixture test,string prior,string next,string screenshot)
+        {
             var panel=new Panel(()=>test);
             var w=panel.View;
             w.Opacity=0;w.ShowActivated=false;w.ShowInTaskbar=false;
@@ -153,18 +180,18 @@ namespace RadarUsb
             panel.ConfirmDowngrade=(from,to)=>{throw new Exception("wrong dialog");};
             panel.ConfirmSwap=(from,to)=>++requests==2;
             w.Show();
-            Wait(()=>text("Installed")=="1.5.8");
+            Wait(()=>text("Installed")==test.Before.Name);
             panel.SelectFile(sample);
             Wait(()=>btn.IsEnabled);
-            Check(text("InstalledCaption").Contains("本机版") && text("TargetCaption").Contains("原厂版") &&
+            Check(text("InstalledCaption").Contains(prior) && text("TargetCaption").Contains(next) &&
                 (string)btn.Content=="准备换装" && text("Status").Contains("签名") && requests==0,"UI separate flow before download");
-            Snap(w,"signer-swap");
+            Snap(w,screenshot);
             panel.InstallSelected();
             Wait(()=>choose.IsEnabled);
             Check(requests==1 && test.Swaps==0 && text("Status").Contains("取消"),"WPF no removal when cancelled");
             panel.InstallSelected();
             Wait(()=>choose.IsEnabled);
-            Check(requests==2 && test.Swaps==1 && test.Starts==0 && text("InstalledCaption").Contains("原厂版") &&
+            Check(requests==2 && test.Swaps==1 && test.Starts==0 && text("InstalledCaption").Contains(next) &&
                 text("Status").Contains("换装成功"),"WPF successful swap requires second explicit choice");
             w.Close();
         }

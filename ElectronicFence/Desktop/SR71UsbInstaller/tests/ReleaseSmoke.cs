@@ -144,15 +144,21 @@ static class ReleaseSmoke
         // Inspect APKs with the embedded tools from the actual WinExe, without sending anything to the device.
         object tools=exe.GetType("RadarUsb.Tools").GetMethod("Prepare").Invoke(null,null);
         var type=exe.GetType("RadarUsb.Selection");
+        bool requireApproved=Array.IndexOf(args,"--require-approved")>=0;
         foreach(string file in args)
         {
-            if(file=="--check-lan-session")continue;
+            if(file=="--check-lan-session" || file=="--require-approved")continue;
             using (IDisposable selection=(IDisposable)Activator.CreateInstance(type,new object[]{Path.GetFullPath(file),tools}))
             {
                 var version=type.GetField("Version").GetValue(selection);
                 var name=version.GetType().GetField("Name").GetValue(version);
                 var code=version.GetType().GetField("Code").GetValue(version);
                 Console.WriteLine("Read-only package check: "+Path.GetFileName(file)+" -> "+name+" ("+code+")"+version.GetType().GetProperty("Badge").GetValue(version,null));
+                if(requireApproved && String.IsNullOrEmpty((string)version.GetType().GetProperty("Certificate").GetValue(version,null)))
+                {
+                    Console.Error.WriteLine("Release missing from embedded catalogue: "+Path.GetFileName(file));
+                    return 1;
+                }
             }
         }
         return 0;

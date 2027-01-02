@@ -157,6 +157,8 @@ namespace RadarUsb
             else if (selected == null) Message("请选择安装包", "只接受 SR71Radar 电子围栏程序。选择文件后，请核对文件名和版本。", false, 0);
             else if (SwapSelected) Message("签名不同，需卸载后换装", "先传包并校验，再单独确认卸载。换装会清除应用数据并中断监测，请停机备份。", true, 0);
             else if (DowngradeSelected) Message("已选择较低版本", "确认降级后保留数据覆盖安装。旧版可能无法读取新版数据，请先备份。", true, 0);
+            else if (board.Current!=null && (selected.Version.Certificate=="" || board.Current.Certificate==""))
+                Message("签名未核验，仅可尝试覆盖", "如需更换签名，请使用已收录两个版本的下载助手。普通覆盖失败不会卸载原程序。", true, 0);
             else Message("准备就绪", "请确认目标设备和安装包。点击「一键下载」后才会开始安装。", false, 0);
         }
 

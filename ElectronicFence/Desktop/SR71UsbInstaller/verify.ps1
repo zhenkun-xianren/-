@@ -1,7 +1,11 @@
 [CmdletBinding()]
-param([string[]]$Apk = @(), [switch]$CheckLanSession)
+param([string[]]$Apk = @(), [switch]$CheckLanSession, [switch]$RequireApproved)
 $ErrorActionPreference = 'Stop'
 $files = @($Apk | ForEach-Object { (Resolve-Path -LiteralPath $_).Path })
+if($RequireApproved){
+    if(!$files.Count){throw 'Provide at least one release APK for catalogue verification.'}
+    $files+='--require-approved'
+}
 if($CheckLanSession){$files+='--check-lan-session'}
 Set-Location -LiteralPath $PSScriptRoot
 $fx=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
