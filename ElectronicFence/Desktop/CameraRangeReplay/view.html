@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'">
+<title>后摄测距 · 离线回放</title>
+<style>%%CSS%%</style>
+</head>
+<body>
+<header><div class="bar">
+<svg viewBox="0 0 40 40" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.4"><rect width="40" height="40" rx="11" fill="#104a46" stroke="none"/><path d="M9 16V9H16 M24 9H31V16 M31 24V31H24 M16 31H9V24"/><circle cx="20" cy="20" r="6"/><path d="M19 20H21"/></svg>
+<h1>后摄测距</h1><span class="muted">离线回放</span><span class="grow"></span><span class="safe">仅供测试 · 无设备控制</span></div></header>
+<main>
+<div class="intro"><div><div class="over">录像片段</div><select id="clips" aria-label="录像片段"></select></div>
+<div class="grow"></div><button id="export">导出本段 CSV</button><button id="calibrate" class="solid">机位标定</button></div>
+<div class="layout">
+<section class="player">
+<div class="screen" id="screen">
+<img id="photo" alt="后摄录像采样帧" draggable="false">
+<svg viewBox="0 0 768 432" id="ink" aria-label="人员框和落脚线"></svg>
+<span id="badge"></span><div id="instruction" hidden></div>
+</div>
+<div class="transport"><input type="range" id="seek" aria-label="采样帧" min="0" max="1" value="0">
+<div class="row"><button title="上一帧" aria-label="上一帧" id="back">❮</button><button id="play" class="solid">▶ 播放</button><button title="下一帧" aria-label="下一帧" id="next">❯</button>
+<span class="time" id="time"></span><span class="grow"></span>
+<select id="speed" aria-label="播放速度"><option value=".5">0.5 ×</option><option value="1" selected>1.0 ×</option><option value="2">2.0 ×</option></select></div></div>
+<div class="under"><span id="note"></span><span id="size"></span></div>
+</section>
+<aside>
+<div class="switch"><button id="nearest">纵向最近</button><button id="fixed">指定站位</button></div>
+<div class="over" id="rangeCaption">估算纵向距离</div>
+<div id="distance"></div><div id="reason"></div>
+<div class="pair"><div>检出人员<strong id="num"></strong></div><div>检测分数<strong id="score"></strong></div></div>
+<div class="pair"><div>框底位置<strong id="bottom"></strong></div><div>原始估算<strong id="raw"></strong></div></div>
+<label><input type="checkbox" id="smooth" checked> 连续三帧取中位数</label>
+<label><input type="checkbox" id="guides" checked> 显示标定距离参考线</label>
+<div id="profile"></div>
+</aside>
+</div>
+<section id="editor" hidden>
+<h2>当前机位标定</h2>
+<p>从下方选择一个标定点，切换到已知距离的画面，点击双脚接地点的中间位置。使用同一机位、同一地面上的三个不同纵向距离，距离从镜头正下方沿车后方向量取。</p>
+<div id="points"></div>
+<div id="validation" role="status"></div>
+<div class="row wrap"><button id="apply" class="solid">应用到本次回放</button><button id="save">保存标定文件</button><button id="import">载入标定文件</button><input hidden id="pick" type="file" accept=".json,application/json"><button id="reset">恢复初始参数</button><button id="close">收起</button></div>
+<small>只对相同安装位置、角度和画幅有效。落脚点在画面外时无法标定。修改默认仅在当前页面生效，保存文件后可再次载入。</small>
+</section>
+<section id="stats">
+<div class="row wrap"><h2>整段记录</h2><span class="grow"></span><span id="tally"></span></div>
+<svg id="plot" viewBox="0 0 1000 132" role="img" aria-label="采样时间与纵向估算距离"></svg>
+<div class="row wrap"><small>纵轴为米，横轴为播放进度。浅灰短线表示无有效读数，点击图表跳转。</small><span class="grow"></span><b id="avg"></b></div>
+</section>
+<footer>以人员框底边估计纵向距离。多人时按纵向选取，未测算横向距离。指定站位按画面区域筛选，无法识别个人身份。脚部遮挡、地面起伏和摄像头转动均可能造成偏差。录像回放不验证现场安全性能。</footer>
+</main>
+<script>const dataset=%%SAMPLES%%;</script>
+<script>%%ENGINE%%</script>
+<script>%%UI%%</script>
+</body></html>

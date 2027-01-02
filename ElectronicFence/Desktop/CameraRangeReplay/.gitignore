@@ -1,0 +1,12 @@
+__pycache__/
+*.onnx
+*.pt
+*.mp4
+*.jpg
+samples.json
+replay-test.json
+Replay.html
+frames/
+local/
+out/
+*.local.json
