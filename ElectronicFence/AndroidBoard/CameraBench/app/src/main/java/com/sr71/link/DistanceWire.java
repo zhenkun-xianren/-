@@ -110,5 +110,24 @@ public final class DistanceWire {
         if(p.getLength()>MAX)return "";
         return new String(p.getData(),0,p.getLength(),StandardCharsets.US_ASCII);
     }
-    private DistanceWire(){throw new AssertionError();}
+    public String query(String nonce,CalState.Command c){
+        String args=c==null?"0000000000000000 GET 0":c.token+" "+c.op+" "+c.cm;
+        return sign("RC2 "+nonce+" "+args);
+    }
+    public String calibration(String packet,java.util.function.Function<CalState.Command,CalState> handler){
+        if(!packet.startsWith("RC2 "))return null;
+        String[] f=read(packet).split(" ",-1);
+        if(f.length!=5||!f[0].equals("RC2")||!f[1].matches("[0-9a-f]{32}"))return null;
+        try{
+            CalState.Command cmd=new CalState.Command(f[2],CalState.Op.valueOf(f[3]),Integer.parseInt(f[4]));
+            CalState status=handler.apply(cmd);
+            return status==null?null:sign("RS2 "+f[1]+" "+status.fields());
+        }catch(IllegalArgumentException bad){return null;}
+    }
+    public CalState response(String payload,String nonce){
+        String prefix="RS2 "+nonce+" ",body=read(payload);
+        if(!body.startsWith(prefix))return null;
+        try{return CalState.parse(body.substring(prefix.length()));}
+        catch(IllegalArgumentException bad){return null;}
+    }
 }

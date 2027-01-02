@@ -1,6 +1,9 @@
 package com.sr71.camerabench;
 
 import android.app.*;
+import com.sr71.link.CalState;
+import com.sr71.link.CalState.*;
+import com.sr71.link.CalibrationPanel;
 import com.sr71.link.DistanceWire.Sample;
 import android.os.*;
 import android.content.*;
@@ -35,7 +38,19 @@ public class BenchActivity extends Activity {
     private Preview preview;
     private TextView placeholder,state,status,info,marks,count,stats,source,videoButton,liveButton,calButton,stopButton;
     private ExoPlayer player;
-    private TextView shareButton;
+    private TextView shareButton,guideButton;
+    private CalibrationPanel guide;
+    private ScrollView statsPanel;
+    private Uri liveStream;
+    private ProfileStore store;
+    private Profile beforeCalibration;
+    private AlertDialog permission;
+    private boolean loaded;
+    private final Calibrator wizard=new Calibrator(this::saveDraft);
+    private boolean saveDraft(Profile p){
+        if(store==null||!p.fits(width,height)||!store.commit(p))return false;
+        apply(p);loaded=true;return true;
+    }
     private PhoneShare share;
     private AlertDialog shareDialog;
     private volatile Sample published=Sample.empty("IDLE","WAIT",0);
@@ -82,8 +97,10 @@ public class BenchActivity extends Activity {
         ImageView icon=new ImageView(this);icon.setImageResource(R.drawable.mark);
         add(bar,icon,dp(32),dp(32),0,0,0);
         add(bar,label("后摄识别试验",21,WHITE,true),WRAP,MATCH,0,10,0);
-        add(bar,label("CPU  ·  0.2.0",12,MUTED,false),0,MATCH,1,14,0);
+        add(bar,label("CPU  ·  0.3.0",12,MUTED,false),0,MATCH,1,14,0);
         add(bar,label("无报警与制动输出",13,MUTED,false),WRAP,MATCH,0,0,0);
+        guideButton=button("现场校准",false,v->openGuide());
+        add(bar,guideButton,WRAP,dp(42),0,12,0);
         shareButton=button("距离共享",false,v->toggleShare());
         add(bar,shareButton,WRAP,dp(42),0,14,0);
         LinearLayout body=line(LinearLayout.HORIZONTAL);add(root,body,MATCH,0,1,0,9);
@@ -104,6 +121,10 @@ public class BenchActivity extends Activity {
         badge.setMargins(dp(12),dp(12),0,0);stage.addView(source,badge);
         ScrollView panel=new ScrollView(this);panel.setBackground(rect(CARD,12));
         add(body,panel,dp(getResources().getConfiguration().screenWidthDp>1000?285:225),MATCH,0,13,0);
+        statsPanel=panel;
+        guide=new CalibrationPanel(this,false,c->request(c,false),this::hideGuide);
+        add(body,guide,dp(Math.min(345,Math.max(255,getResources().getConfiguration().screenWidthDp*2/5))),MATCH,0,12,0);
+        guide.setVisibility(View.GONE);
         LinearLayout col=line(LinearLayout.VERTICAL);panel.addView(col);
         col.setPadding(dp(17),dp(16),dp(17),dp(16));col.setGravity(Gravity.TOP);
         state=label("正在载入模型",14,MINT,true);add(col,state,MATCH,WRAP,0,0,0);
@@ -141,6 +162,7 @@ public class BenchActivity extends Activity {
     }
     private void toggleShare(){
         if(share!=null){if(!share.address.isEmpty())showCode();return;}
+        if(wizard.state().editing()){message("请先完成或取消本轮校准，再开启距离共享");return;}
         shareButton.setText("正在连接…");
         PhoneShare[] token=new PhoneShare[1];
         share=token[0]=new PhoneShare(this,error->ui.post(()->{
@@ -150,7 +172,13 @@ public class BenchActivity extends Activity {
             shareButton.setTextColor(MINT);
             showCode();
         }));
-        share.start(()->published);
+        share.start(()->published,cmd->{
+            CalState now=wizard.state();
+            if(cmd.op!=Op.GET&&now.token.equals(cmd.token)){
+                ui.post(()->{if(share==token[0]&&!isDestroyed())request(cmd,true);});
+            }
+            return now;
+        });
     }
     private void showCode(){
         if(share==null || (shareDialog!=null&&shareDialog.isShowing()))return;
@@ -169,12 +197,101 @@ public class BenchActivity extends Activity {
     }
     private void endShare(){
         if(share!=null){share.close();share=null;}
+        if(permission!=null)permission.cancel();
         if(shareDialog!=null)shareDialog.dismiss();
         shareButton.setText("距离共享");shareButton.setTextColor(WHITE);
     }
+    private void drawGuide(){
+        if(guide==null)return;
+        if(guide.getVisibility()==View.VISIBLE)guide.display(wizard.state());
+        controls();
+    }
+    private void hideGuide(){
+        guide.setVisibility(View.GONE);statsPanel.setVisibility(View.VISIBLE);
+    }
+    private void openGuide(){
+        if(store==null){
+            message("请先连接实时后摄，录像不能保存现场校准");return;
+        }
+        guide.setVisibility(View.VISIBLE);statsPanel.setVisibility(View.GONE);drawGuide();
+    }
+    void prepareSource(Uri stream,int w,int h){
+        width=w;height=h;apply(null);resetGuide(stream);
+    }
+    private void resetGuide(Uri stream){
+        if(permission!=null){permission.dismiss();permission=null;}
+        hideGuide();store=null;loaded=false;
+        if(stream!=null){
+            store=new ProfileStore(this,stream,width,height);
+            Profile saved=store.current();
+            if(saved!=null){apply(saved);loaded=true;message("已自动载入本机保存的后摄标定");}
+        }
+        wizard.reset(store==null?0:width,store==null?0:height,loaded?Note.OLD:Note.OK);
+        controls();
+    }
+    private void request(CalState.Command cmd,boolean remote){
+        if(store==null||!cmd.token.equals(wizard.state().token)||cmd.op==Op.GET)return;
+        if(cmd.op==Op.START && !remote && share!=null){
+            new AlertDialog.Builder(this).setTitle("开始现场校准？")
+                .setMessage("距离共享已开启，持有本次连接码的手机可同步采点和确认保存。请先停机并独立驻车。")
+                .setPositiveButton("开始",(d,i)->{if(wizard.state().token.equals(cmd.token))begin(cmd);})
+                .setNegativeButton("取消",null).show();return;
+        }
+        if(cmd.op==Op.START&&!remote)beforeCalibration=active;
+        wizard.command(cmd,SystemClock.elapsedRealtime(),remote);
+        if(wizard.state().phase==Phase.ASK && permission==null){
+            final String revision=wizard.state().token;
+            permission=new AlertDialog.Builder(this).setTitle("允许手机校准本次后摄？")
+                .setMessage("确认车辆已停机并独立驻车。允许后，可在手机采集五个站位并保存到安卓板。")
+                .setPositiveButton("允许本次",(d,i)->approve(revision,true))
+                .setNegativeButton("拒绝",(d,i)->approve(revision,false))
+                .setOnCancelListener(d->approve(revision,false)).show();
+            ui.postDelayed(()->{
+                if(wizard.state().token.equals(revision)&&permission!=null)permission.cancel();
+            },45000);
+        }
+        if(cmd.op==Op.START&&!remote&&wizard.state().editing())apply(null);
+        if(cmd.op==Op.CANCEL){
+            apply(beforeCalibration);beforeCalibration=null;hideGuide();
+            if(loaded)wizard.reset(width,height,Note.OLD);
+        }
+        if(cmd.op==Op.SAVE&&wizard.state().phase==Phase.SAVED){
+            beforeCalibration=null;message("已保存到安卓板，重新开机后自动载入");
+        }
+        drawGuide();
+    }
+    private void begin(CalState.Command cmd){
+        beforeCalibration=active;
+        wizard.command(cmd,SystemClock.elapsedRealtime(),false);
+        apply(null);drawGuide();
+    }
+    private void approve(String revision,boolean ok){
+        permission=null;
+        if(!wizard.state().token.equals(revision))return;
+        wizard.approve(revision,ok);
+        if(ok){beforeCalibration=active;apply(null);openGuide();}
+        drawGuide();
+    }
+    private void restorePrevious(){
+        ProfileStore snapshot=store;
+        Profile old=snapshot==null?null:snapshot.previous();
+        if(old==null){message("没有可恢复的上一份标定");return;}
+        String revision=wizard.state().token;
+        new AlertDialog.Builder(this).setTitle("恢复上一份标定？")
+            .setMessage("请确认摄像头与上一份标定的机位一致。当前标定会保留为上一份。")
+            .setPositiveButton("恢复",(d,i)->{
+                if(snapshot!=store||!revision.equals(wizard.state().token))return;
+                if(!snapshot.commit(old)){message("恢复未完成");return;}
+                apply(old);loaded=true;wizard.reset(width,height,Note.RESTORED);drawGuide();
+                message("已恢复并保存上一份标定");
+            }).setNegativeButton("取消",null).show();
+    }
     private void controls(){
-        enable(videoButton,ready);enable(liveButton,ready);enable(calButton,player!=null&&width>0);
-        enable(stopButton,player!=null);
+        boolean free=!wizard.state().editing()&&wizard.state().phase!=Phase.ASK;
+        enable(videoButton,ready&&free);enable(liveButton,ready&&free);
+        enable(calButton,player!=null&&width>0&&free);
+        enable(guideButton,store!=null&&free);
+        enable(stopButton,player!=null&&free);
     }
     private void enable(View v,boolean enabled){v.setEnabled(enabled);v.setAlpha(enabled?1:.43f);}
     private void reset(String text){
@@ -224,11 +341,20 @@ public class BenchActivity extends Activity {
         }));dialog.show();
     }
     private void calibration(){
+        String revision=wizard.state().token;
         new AlertDialog.Builder(this).setTitle("机位标定")
-            .setItems(new String[]{"选择标定文件","载入随包的临时标定","关闭距离估算"},(d,i)->{
+            .setItems(new String[]{"选择标定文件","载入随包的临时标定","关闭本次距离估算",
+                    "现场校准（五点）","载入本机已保存标定","恢复上一份标定"},(d,i)->{
+                if(!revision.equals(wizard.state().token))return;
                 if(i==0)pick(CAL);
                 if(i==1)loadCalibration(null);
                 if(i==2)apply(null);
+                if(i==3)openGuide();
+                if(i==4){
+                    Profile saved=store==null?null:store.current();
+                    if(saved!=null)apply(saved);else message("当前实时后摄没有可用的保存记录");
+                }
+                if(i==5)restorePrevious();
             }).show();
     }
     private void loadCalibration(Uri uri){
@@ -257,12 +383,13 @@ public class BenchActivity extends Activity {
         generation++;running=false;ui.removeCallbacks(ticker);
         if(player!=null){ExoPlayer old=player;player=null;old.clearVideoTextureView(texture);old.release();}
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        liveStream=null;beforeCalibration=null;resetGuide(null);
         active=null;algorithm=null;width=height=0;frames=0;firstFrame=false;lastTimestamp=-1;
         source.setText("本地测试");state.setText(why);
         reset("选择本地录像，或连接后摄开始测试");controls();
     }
     private void play(Uri uri,boolean rtsp){
-        stop("正在打开视频");live=rtsp;
+        stop("正在打开视频");live=rtsp;liveStream=rtsp?uri:null;
         source.setText(live?"后摄实测":"录像回放");
         reset("等待视频画面");algorithm=new Presence(null,5);
         try{
@@ -276,7 +403,7 @@ public class BenchActivity extends Activity {
                         stop("仅支持 16∶9 横屏视频");return;
                     }
                     if(width!=size.width||height!=size.height){
-                        width=size.width;height=size.height;apply(null);controls();
+                        prepareSource(liveStream,size.width,size.height);
                     }
                 }
                 public void onRenderedFirstFrame(){if(player==ex)firstFrame=true;}
@@ -301,6 +428,7 @@ public class BenchActivity extends Activity {
     }
     private void tick(){
         long now=SystemClock.elapsedRealtime();
+        if(wizard.state().editing()){wizard.tick(now);drawGuide();}
         if(now-lastGood>2000&&placeholder.getVisibility()!=View.VISIBLE){
             apply(active);state.setText("画面中断");reset("暂无新结果");
         }
@@ -335,7 +463,10 @@ public class BenchActivity extends Activity {
         long now=SystemClock.elapsedRealtime();
         if(frames==0){started=before;cpu=android.os.Process.getElapsedCpuTime();}
         lastGood=now;frames++;placeholder.setVisibility(View.GONE);
-        published=DistanceReading.measure(active,f,live,before);
+        if(wizard.state().editing()){
+            wizard.frame(f,before,now);drawGuide();
+            published=Sample.empty("LIVE","CAL",before);
+        }else published=DistanceReading.measure(active,f,live,before);
         preview.show(picture,f,active);
         state.setText(live?"后摄识别中":"录像识别中");
         int pending=f.boxes.size()-f.accepted;

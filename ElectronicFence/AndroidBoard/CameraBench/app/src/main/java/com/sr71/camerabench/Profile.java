@@ -5,6 +5,8 @@ final class Profile {
     final String camera,pose;
     final int width,height;
     final double a,b,center,focal;
+    final double[][] measured;
+    final double[] transverse;
     Profile(String camera,String pose,int width,int height,double[][] points,double[] line){
         require(camera.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,63}") &&
                 pose.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,63}") && width>0 && height>0 &&
@@ -19,6 +21,8 @@ final class Profile {
                     (i==0||(d-p[i-1][0]>=.2 && p[i-1][1]-y>=3)));
             mx+=1/d; my+=y;
         }
+        measured=new double[][]{p[0].clone(),p[1].clone(),p[2].clone()};
+        transverse=line==null?null:line.clone();
         mx/=3;my/=3;
         for(double[] obs:p){
             double dx=1/obs[0]-mx;

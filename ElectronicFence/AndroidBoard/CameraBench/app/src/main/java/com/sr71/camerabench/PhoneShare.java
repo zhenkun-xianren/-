@@ -56,7 +56,8 @@ final class PhoneShare implements AutoCloseable {
         }
         return null;
     }
-    void start(java.util.function.Supplier<DistanceWire.Sample> sample){
+    void start(java.util.function.Supplier<DistanceWire.Sample> sample,
+               java.util.function.Function<com.sr71.link.CalState.Command,com.sr71.link.CalState> commands){
         new Thread(()->{
             try{
                 Wifi w=wifi();
@@ -70,7 +71,7 @@ final class PhoneShare implements AutoCloseable {
                     if(closed)return;
                     address=w.ip.getHostAddress();
                     state.accept("");
-                    new RangeHost(code,SystemClock::elapsedRealtime,sample).serve(s,w.gateway,false);
+                    new RangeHost(code,SystemClock::elapsedRealtime,sample).calibration(commands).serve(s,w.gateway,false);
                 }
             }catch(IOException|RuntimeException ex){
                 if(!closed)state.accept("距离共享已中断，请检查 Wi-Fi 后重新开启");

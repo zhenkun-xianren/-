@@ -12,7 +12,7 @@ out=a.output.resolve()
 out.mkdir(exist_ok=True,parents=True)
 here=Path(__file__).resolve().parent
 core=here.parent/'app/src/main/java/com/sr71/camerabench'
-subprocess.run(['javac','-encoding','UTF-8','-d',str(out),*[str(core/(f+'.java')) for f in ('Yolo','Presence','Review','Box','Profile','DistanceReading')],str(core.parent/'link/DistanceWire.java'),str(here/'Parity.java')],check=True)
+subprocess.run(['javac','-encoding','UTF-8','-d',str(out),*[str(core/(f+'.java')) for f in ('Yolo','Presence','Review','Box','Profile','DistanceReading')],str(core.parent/'link/DistanceWire.java'),str(core.parent/'link/CalState.java'),str(here/'Parity.java')],check=True)
 def load(name):
     return json.loads((base/name).read_text(encoding='utf-8-sig'))
 cal=load('calibration.json')

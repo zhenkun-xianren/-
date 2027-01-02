@@ -103,6 +103,35 @@ public class ScreenTest {
         proof(root,1280,720,"replay");
         a.stop("已停止");assertNull(field(root,"有人"));assertNotNull(field(root,"待标定"));
     }
+    @Test public void reloadAfterReopeningAndIsolateReplay()throws Exception{
+        android.net.Uri uri=android.net.Uri.parse("rtsp://example.invalid/rear-stream");
+        Profile p=new Profile("rear","stored",768,432,new double[][]{{3,320},{4,270},{5,240}},
+                new double[]{4,384,144,2,624,2});
+        try(var first=Robolectric.buildActivity(Screen.class).setup()){
+            assertTrue(new ProfileStore(first.get(),uri,768,432).commit(p));
+        }
+        try(var next=Robolectric.buildActivity(Screen.class).setup()){
+            Screen a=next.get();
+            View root=a.findViewById(android.R.id.content);
+            for(int i=0;i<50&&field(root,"模型就绪")==null;i++){
+                Thread.sleep(10);Shadows.shadowOf(Looper.getMainLooper()).idle();
+            }
+            a.prepareSource(uri,768,432);
+            assertNotNull(field(root,"rear / stored\n地面距离估算"));
+            field(root,"现场校准").performClick();
+            assertNotNull(field(root,"已加载本机标定"));
+            field(root,"开始校准").performClick();
+            assertNotNull(field(root,"正中 · 3 米"));
+            proof(root,1024,600,"calibration");
+            a.prepareSource(null,768,432);
+            assertFalse(field(root,"现场校准").isEnabled());
+            assertNull(field(root,"rear / stored\n地面距离估算"));
+            a.prepareSource(uri,1280,720);
+            assertNull(field(root,"rear / stored\n地面距离估算"));
+            a.prepareSource(uri,768,432);
+            assertNotNull(field(root,"rear / stored\n地面距离估算"));
+        }
+    }
     @Test public void calibrationParsing() throws Exception{
         String cal="{format:'rear-range-v2',context:{cameraId:'example',poseId:'example',width:768,height:432,sourceWidth:1280,sourceHeight:720},"+
             "points:[{d:3,y:320},{d:4,y:270},{d:5,y:240}]}";
