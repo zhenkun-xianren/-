@@ -46,7 +46,10 @@ public class Parity {
                 float[] z=new float[84*n];
                 for(int k=0;k<z.length;k++)z[k]=in.readFloat();
                 List<Box> predicted=n==0?new ArrayList<>():Yolo.decode(z,n);
-                out.writeBytes(result(reference.step(time,rgb,boxes))+"|"+result(full.step(time,rgb,predicted))+"\n");
+                Presence.Frame actual=full.step(time,rgb,predicted);
+                var sample=DistanceReading.measure(active,actual,false,(long)(time*1000));
+                out.writeBytes(result(reference.step(time,rgb,boxes))+"|"+result(actual)+"|"+
+                    sample.state+" "+sample.dm+" "+(sample.partial?1:0)+"\n");
                 out.flush();
             }
         }

@@ -12,7 +12,7 @@ out=a.output.resolve()
 out.mkdir(exist_ok=True,parents=True)
 here=Path(__file__).resolve().parent
 core=here.parent/'app/src/main/java/com/sr71/camerabench'
-subprocess.run(['javac','-encoding','UTF-8','-d',str(out),*[str(core/(f+'.java')) for f in ('Yolo','Presence','Review','Box','Profile')],str(here/'Parity.java')],check=True)
+subprocess.run(['javac','-encoding','UTF-8','-d',str(out),*[str(core/(f+'.java')) for f in ('Yolo','Presence','Review','Box','Profile','DistanceReading')],str(core.parent/'link/DistanceWire.java'),str(here/'Parity.java')],check=True)
 def load(name):
     return json.loads((base/name).read_text(encoding='utf-8-sig'))
 cal=load('calibration.json')
@@ -74,8 +74,11 @@ for i,item in enumerate(manifest['clips']):
         z=z[:,z[4:].max(axis=0)>=.30]
         send('i',z.shape[1])
         proc.stdin.write(z.astype('>f4').tobytes());proc.stdin.flush()
-        raw,pred=map(parse,proc.stdout.readline().decode().strip().split('|'))
-        results.append(dict(clip=i,frame=j,reference=ref[i][j],raw=raw,pred=pred,resize=int(delta)))
+        raw,pred,reading=proc.stdout.readline().decode().strip().split('|')
+        state,dm,partial=reading.split()
+        assert (30<=int(dm)<=60 if state=='VALUE' else int(dm)==0)
+        results.append(dict(clip=i,frame=j,reference=ref[i][j],raw=parse(raw),pred=parse(pred),
+                            state=state,dm=int(dm),partial=int(partial),resize=int(delta)))
     cap.release()
     print('clip',i+1,'frames',len(clip['frames']),flush=True)
 proc.stdin.close()

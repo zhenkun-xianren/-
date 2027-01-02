@@ -1,6 +1,7 @@
 package com.sr71.camerabench;
 
 import android.app.*;
+import com.sr71.link.DistanceWire.Sample;
 import android.os.*;
 import android.content.*;
 import android.graphics.*;
@@ -34,6 +35,10 @@ public class BenchActivity extends Activity {
     private Preview preview;
     private TextView placeholder,state,status,info,marks,count,stats,source,videoButton,liveButton,calButton,stopButton;
     private ExoPlayer player;
+    private TextView shareButton;
+    private PhoneShare share;
+    private AlertDialog shareDialog;
+    private volatile Sample published=Sample.empty("IDLE","WAIT",0);
     Inference openDetector() throws Exception {return new Detector(getApplicationContext());}
     private Inference detector;
     private Presence algorithm;
@@ -77,8 +82,10 @@ public class BenchActivity extends Activity {
         ImageView icon=new ImageView(this);icon.setImageResource(R.drawable.mark);
         add(bar,icon,dp(32),dp(32),0,0,0);
         add(bar,label("后摄识别试验",21,WHITE,true),WRAP,MATCH,0,10,0);
-        add(bar,label("CPU  ·  0.1.0",12,MUTED,false),0,MATCH,1,14,0);
-        add(bar,label("仅显示结果    无报警与制动输出",13,MINT,false),WRAP,MATCH,0,0,0);
+        add(bar,label("CPU  ·  0.2.0",12,MUTED,false),0,MATCH,1,14,0);
+        add(bar,label("无报警与制动输出",13,MUTED,false),WRAP,MATCH,0,0,0);
+        shareButton=button("距离共享",false,v->toggleShare());
+        add(bar,shareButton,WRAP,dp(42),0,14,0);
         LinearLayout body=line(LinearLayout.HORIZONTAL);add(root,body,MATCH,0,1,0,9);
         stage=new FrameLayout(this);stage.setBackground(rect(0xff050b10,12));
         add(body,stage,0,MATCH,1,0,0);
@@ -132,12 +139,46 @@ public class BenchActivity extends Activity {
             }catch(Exception|LinkageError e){ui.post(()->{state.setText("模型不可用");reset("模型加载失败，请核对安装包和系统架构");});}
         });
     }
+    private void toggleShare(){
+        if(share!=null){if(!share.address.isEmpty())showCode();return;}
+        shareButton.setText("正在连接…");
+        PhoneShare[] token=new PhoneShare[1];
+        share=token[0]=new PhoneShare(this,error->ui.post(()->{
+            if(share!=token[0] || isFinishing() || isDestroyed())return;
+            if(!error.isEmpty()){endShare();message(error);return;}
+            shareButton.setText("共享中 · 查看码");
+            shareButton.setTextColor(MINT);
+            showCode();
+        }));
+        share.start(()->published);
+    }
+    private void showCode(){
+        if(share==null || (shareDialog!=null&&shareDialog.isShowing()))return;
+        LinearLayout box=line(LinearLayout.VERTICAL);
+        box.setPadding(dp(24),dp(12),dp(24),0);
+        add(box,label("在手机「后摄距离」中输入连接码",15,WHITE,false),MATCH,WRAP,0,0,0);
+        TextView digits=label(share.code.substring(0,4)+" "+share.code.substring(4),34,MINT,true);
+        digits.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);
+        add(box,digits,MATCH,WRAP,0,0,10);
+        add(box,label("安卓板地址    "+share.address,16,WHITE,false),MATCH,WRAP,0,0,12);
+        add(box,label("仅在可信热点使用。共享距离和状态，不传视频。切到后台会结束共享。",14,MUTED,false),MATCH,WRAP,0,0,12);
+        shareDialog=new AlertDialog.Builder(this).setTitle("距离共享").setView(box)
+            .setNegativeButton("结束共享",(d,i)->endShare()).setPositiveButton("保持共享",null).create();
+        shareDialog.setOnDismissListener(d->shareDialog=null);
+        shareDialog.show();
+    }
+    private void endShare(){
+        if(share!=null){share.close();share=null;}
+        if(shareDialog!=null)shareDialog.dismiss();
+        shareButton.setText("距离共享");shareButton.setTextColor(WHITE);
+    }
     private void controls(){
         enable(videoButton,ready);enable(liveButton,ready);enable(calButton,player!=null&&width>0);
         enable(stopButton,player!=null);
     }
     private void enable(View v,boolean enabled){v.setEnabled(enabled);v.setAlpha(enabled?1:.43f);}
     private void reset(String text){
+        published=Sample.empty(player==null?"IDLE":live?"LIVE":"REPLAY","WAIT",SystemClock.elapsedRealtime());
         preview.clear();placeholder.setVisibility(View.VISIBLE);placeholder.setText(text);
         count.setText("—");status.setText(active==null?"待标定":"等待画面");status.setTextColor(MUTED);
         stats.setText("识别帧率    —\n处理耗时    —\n进程 CPU   —");
@@ -294,6 +335,7 @@ public class BenchActivity extends Activity {
         long now=SystemClock.elapsedRealtime();
         if(frames==0){started=before;cpu=android.os.Process.getElapsedCpuTime();}
         lastGood=now;frames++;placeholder.setVisibility(View.GONE);
+        published=DistanceReading.measure(active,f,live,before);
         preview.show(picture,f,active);
         state.setText(live?"后摄识别中":"录像识别中");
         int pending=f.boxes.size()-f.accepted;
@@ -307,9 +349,12 @@ public class BenchActivity extends Activity {
                 String.format(Locale.ROOT,"识别帧率    %.1f fps\n处理耗时    %d ms\n进程 CPU   %s",
                 frames*1000./elapsed,now-before,usage));
     }
-    protected void onStop(){if(!requesting&&player!=null)stop("后台已停止");super.onStop();}
+    protected void onStop(){
+        if(!requesting){endShare();if(player!=null)stop("后台已停止");}
+        super.onStop();
+    }
     protected void onDestroy(){
-        stop("已退出");worker.execute(()->{try{if(detector!=null)detector.close();}catch(Exception ignored){}});
+        endShare();stop("已退出");worker.execute(()->{try{if(detector!=null)detector.close();}catch(Exception ignored){}});
         worker.shutdown();super.onDestroy();
     }
 }
