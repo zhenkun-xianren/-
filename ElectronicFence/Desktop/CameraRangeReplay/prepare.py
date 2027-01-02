@@ -7,6 +7,7 @@ import os
 import re
 import uuid
 from pathlib import Path
+from person_review import PersonReview, load_samples, review_existing, save_review
 
 HERE = Path(__file__).resolve().parent
 W, H = 768, 432
@@ -74,6 +75,8 @@ def capture_identity(cfg):
 
 
 def read_clip(item, base, out, detector, fps, context):
+    reviewer = PersonReview()
+    decisions = {}
     import cv2
 
     src = (base / item["path"]).resolve()
@@ -108,6 +111,9 @@ def read_clip(item, base, out, detector, fps, context):
             if (w, h) != (W, H):
                 image = cv2.resize(image, (W, H))
             boxes = detector(image)
+            reasons = reviewer.step(image, round(t, 3), boxes)
+            if reasons:
+                decisions[str(n)] = reasons
             success, buf = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 88])
             if not success:
                 raise ValueError("JPEG encoding failed")
@@ -119,11 +125,11 @@ def read_clip(item, base, out, detector, fps, context):
     if not clip["frames"]:
         raise ValueError("No frames in selected time window")
     print(src.name, len(clip["frames"]), "frames", flush=True)
-    return clip
+    return clip, decisions
 
 
 def render(out):
-    samples = json.loads((out / "samples.json").read_text(encoding="utf-8-sig"))
+    samples = load_samples(out)
     samples.pop("profile", None)  # never reactivate legacy, unscoped coefficients
     calibration = out / "calibration.json"
     packet = None
@@ -153,6 +159,8 @@ def main():
     src.add_argument("--manifest", type=Path)
     src.add_argument("--video", type=Path)
     src.add_argument("--render-only", action="store_true")
+    src.add_argument("--review-only", action="store_true",
+                     help="Recheck the saved images and existing person boxes without running YOLO")
     ap.add_argument("--model", type=Path)
     ap.add_argument("--camera-id")
     ap.add_argument("--pose-id")
@@ -166,7 +174,9 @@ def main():
             args.video and args.camera_id and args.pose_id):
         ap.error("Use both --camera-id and --pose-id with --video only")
     out = args.out.resolve()
-    if args.render_only:
+    if args.review_only:
+        review_existing(out)
+    if args.render_only or args.review_only:
         render(out)
         return
     if not args.model or not args.model.is_file():
@@ -189,14 +199,18 @@ def main():
     detector = Detector(args.model)
     data = {"fps": args.fps, "context": context, "clips": [],
             "threshold": THRESHOLD, "model": hashlib.sha256(args.model.read_bytes()).hexdigest()}
+    decisions = []
     for i, item in enumerate(cfg["clips"]):
         folder = out / "frames" / str(i)
         folder.mkdir(exist_ok=True, parents=True)
-        data["clips"].append(read_clip(item, base, folder, detector, args.fps, context))
+        clip, events = read_clip(item, base, folder, detector, args.fps, context)
+        data["clips"].append(clip)
+        decisions.append(events)
     if not data["clips"]:
         ap.error("No input clips")
     (out / "samples.json").write_text(json.dumps(data, ensure_ascii=False,
                                      separators=(",", ":"), allow_nan=False), encoding="utf-8")
+    save_review(out, decisions)
     if not args.samples_only:
         render(out)
 

@@ -15,8 +15,10 @@ const RangeModel = (() => {
     if(y<=profile.b+1) return {v:null,why:'落脚点超出模型范围'};
     return {v:profile.a/(y-profile.b),why:''};
   }
-  function choose(boxes,zone,mode,profile) {
-    const ids=boxes.map((_,i)=>i);
+  const reasons={projection:'疑似投影',glare:'强光遮挡',partial:'边缘局部目标',duplicate:'疑似重复框'};
+  function choose(boxes,zone,mode,profile,pending={}) {
+    const ids=boxes.map((_,i)=>i).filter(i=>!pending[i]);
+    if(boxes.length&&!ids.length)return {id:-1,v:null,why:'人员身份待确认'};
     if(mode==='fixed'){
       if(!zone) return {id:-1,v:null,why:'未指定站位'};
       const hits=ids.filter(i=>{
@@ -42,16 +44,23 @@ const RangeModel = (() => {
   function series(clip,mode,profile,filter,fps){
     if(clip.poseUncertain)profile=null;
     let last=null,history=[];
-    return clip.frames.map(([time,boxes])=>{
-      const p=choose(boxes,clip.zone,mode,profile), box=boxes[p.id];
+    return clip.frames.map(([time,boxes],j)=>{
+      const pending=clip.personReview?.[j]||{};
+      const flags=Object.keys(pending);
+      const count=boxes.length-flags.length;
+      const review=flags.map(k=>reasons[pending[k]]||'待复核').join('、');
+      const p=choose(boxes,clip.zone,mode,profile,pending), box=boxes[p.id];
+      if(mode==='nearest'&&p.v!==null&&flags.some(k=>pending[k]!=='duplicate'&&boxes[k][3]>=box[3])){
+        p.v=null;p.why='最近目标待确认';
+      }
       if(clip.poseUncertain&&p.id>=0)p.why='机位姿态未确认，暂停测距';
       if(p.v===null||!last||time-last.time>1.6/fps||overlap(box,last.box)<0.55||
-         Math.abs(p.v-last.v)>0.6||boxes.length!==last.count)history=[];
+         Math.abs(p.v-last.v)>0.6||count!==last.count)history=[];
       if(p.v!==null)history.push(p.v);
       if(history.length>3)history.shift();
-      last=p.v===null?null:{time,box,v:p.v,count:boxes.length};
+      last=p.v===null?null:{time,box,v:p.v,count};
       const median=filter&&history.length===3?[...history].sort((a,b)=>a-b)[1]:p.v;
-      return {...p,value:median};
+      return {...p,value:median,count,review};
     });
   }
   return {read,label,choose,series};

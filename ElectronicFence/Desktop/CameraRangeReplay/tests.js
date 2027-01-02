@@ -57,7 +57,7 @@ console.log('Calibration isolation, pitch flag, boundaries, occlusion, selection
 if(process.argv[2]){
  const dir=path.resolve(process.argv[2]);
  const readJson=f=>JSON.parse(fs.readFileSync(f,'utf8').replace(/^\uFEFF/,''));
- const data=readJson(path.join(dir,'samples.json'));
+ const data=require('./load-samples.js')(dir);
  assert(!('profile' in data),'Expected calibration outside samples.json');
  const filename=path.join(dir,'calibration.json');
  const present=fs.existsSync(filename);
@@ -75,7 +75,11 @@ if(process.argv[2]){
     assert(r.value===null||Number.isFinite(r.value)&&r.value>0);
     if(r.v===null)assert.equal(r.value,null);
     if(!profile||c.poseUncertain)assert.equal(r.value,null);
-    if(r.id>=0)assert(c.frames[j][1][r.id]);
+    if(r.id>=0){
+     assert(c.frames[j][1][r.id]);
+     assert(!c.personReview?.[j]?.[r.id]);
+    }
+    assert.equal(r.count,c.frames[j][1].length-Object.keys(c.personReview?.[j]||{}).length);
    });
    const mean=valid.length?valid.reduce((a,b)=>a+b)/valid.length:null;
    results.push({clip:c.title,mode,n:s.length,readable:valid.length,mean,

@@ -26,7 +26,18 @@ assert.deepEqual(N.review({poseUncertain:true,frames:frames([[a],[b,far]])},prof
  [['unknown'],['unknown','unknown']]);
 assert.deepEqual(N.review({frames:[[0,[a]],[.6,[a]]]},profile,5),[['possible'],['possible']]);
 assert.throws(()=>N.review({frames:[]},profile,0));
-if(!process.argv[2])console.log('Near-zone tests passed: lateral motion, ambiguity, cut-off, gap, pose and boundaries.');
+const mixed={frames:frames([[a,far],[b],[b]]),personReview:{0:{0:'projection'},1:{0:'partial'}}};
+assert.deepEqual(N.review(mixed,profile,5),[['review','outsideEstimate'],['review'],['possible']]);
+const filtered=M.series(mixed,'nearest',profile,true,5);
+assert.equal(filtered[0].id,1);
+assert.equal(filtered[0].count,1);
+assert.equal(filtered[0].value,null); // do not substitute a farther person when the nearest is uncertain
+assert.equal(filtered[1].id,-1);
+assert.equal(filtered[1].count,0);
+assert.match(filtered[1].why,/待确认/);
+assert.equal(filtered[2].id,0);
+assert.equal(mixed.frames[0][1].length,2);
+if(!process.argv[2])console.log('Near-zone tests passed: lateral motion, ambiguity, cut-off, gap, pose and review.');
 
 function counts(values){
  const result={};
@@ -37,7 +48,7 @@ function counts(values){
 if(process.argv[2]){
  const dir=path.resolve(process.argv[2]);
  const load=file=>JSON.parse(fs.readFileSync(path.resolve(dir,file),'utf8').replace(/^\uFEFF/,''));
- const data=load('samples.json');
+ const data=require('./load-samples.js')(dir);
  const model=C.decode(data.context,load('calibration.json'));
  const reviewed=data.clips.map(c=>N.review(c,model,data.fps));
  // Only the evaluator uses known test stations. Never label a whole scene by one person.

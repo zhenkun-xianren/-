@@ -39,8 +39,9 @@ function review(clip,profile,fps){
  if(!Number.isFinite(fps)||fps<=0)throw Error('Invalid sample rate');
  if(clip.poseUncertain)profile=null;
  let prior=null;
- return clip.frames.map(([t,boxes])=>{
-  const raw=boxes.map(box=>evidence(box,profile));
+ return clip.frames.map(([t,boxes],frame)=>{
+  const pending=clip.personReview?.[frame]||{};
+  const raw=boxes.map((box,k)=>pending[k]?'review':evidence(box,profile));
   const dt=prior?t-prior.t:Infinity;
   const recent=dt>0&&dt<=Math.min(.4,1.6/fps);
   const states=raw.map((state,i)=>{

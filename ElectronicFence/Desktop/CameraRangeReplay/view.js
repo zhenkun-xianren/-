@@ -24,8 +24,9 @@ function render(){
    $('badge').textContent=mode==='nearest'?'纵向最近':'指定站位';
    $('distance').textContent=p.value==null?(boxes.length?'待确认':'未检出'):M.label(p.value);
    $('distance').className=p.value==null?'unknown':'';
-   $('reason').textContent=p.why||(mode==='fixed'?'按固定站位筛选，忽略其他人员':'按可见落脚点估算前后远近');
-   $('num').textContent=boxes.length+' 人';
+   $('reason').textContent=[p.why,p.review].filter(Boolean).join(' · ')||
+      (mode==='fixed'?'按固定站位筛选，忽略其他人员':'按可见落脚点估算前后远近');
+   $('num').textContent=p.review?(p.count?p.count+' 人 + ':'')+(boxes.length-p.count)+' 待确认':p.count+' 人';
    const b=boxes[p.id];
    $('bottom').textContent=b?b[3]+' px':'—';
    $('score').textContent=b?b[4].toFixed(3):'—';
@@ -119,12 +120,12 @@ function download(name,content,type){
 }
 $('export').onclick=()=>{
  const c=clip(),active=c.poseUncertain?null:profile;
- const lines=['片段序号,片内秒,模式,检测人数,检测分数,框底行,原始纵向估算(米),当前显示,无读数原因,三帧中位数开关,标定系数A,标定系数B,摄像头,安装版本,姿态未确认'];
+ const lines=['片段序号,片内秒,模式,检测人数,检测分数,框底行,原始纵向估算(米),当前显示,无读数原因,三帧中位数开关,标定系数A,标定系数B,摄像头,安装版本,原始框数,待确认原因,姿态未确认'];
  let source;
  try{source=C.identity(context)}catch{source=null}
  all.forEach((p,j)=>{
   const [t,boxes]=c.frames[j],b=boxes[p.id];
-  lines.push([index+1,t,mode,boxes.length,b?b[4]:'',b?b[3]:'',p.v==null?'':p.v.toFixed(4),dist(p.value),p.why,$('smooth').checked?'开':'关',active?.a??'',active?.b??'',source?.cameraId??'',source?.poseId??'',c.poseUncertain?'是':'否'].join(','));
+  lines.push([index+1,t,mode,p.count,b?b[4]:'',b?b[3]:'',p.v==null?'':p.v.toFixed(4),dist(p.value),p.why,$('smooth').checked?'开':'关',active?.a??'',active?.b??'',source?.cameraId??'',source?.poseId??'',boxes.length,p.review,c.poseUncertain?'是':'否'].join(','));
  });
  download('range-'+(index+1)+'-'+mode+'.csv','\ufeff'+lines.join('\r\n'),'text/csv;charset=utf-8');
 };
