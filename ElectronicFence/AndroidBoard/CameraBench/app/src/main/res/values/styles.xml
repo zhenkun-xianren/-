@@ -1,0 +1,10 @@
+<resources>
+    <string name="frame_count">%1$s已处理 %2$d 帧</string>
+    <style name="BenchTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#63E5CE</item>
+        <item name="android:windowBackground">#0A131D</item>
+        <item name="android:statusBarColor">#0A131D</item>
+        <item name="android:navigationBarColor">#0A131D</item>
+    </style>
+</resources>

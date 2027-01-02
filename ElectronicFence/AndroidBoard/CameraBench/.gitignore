@@ -1,0 +1,12 @@
+/.gradle/
+/local.properties
+/evidence/
+**/build/
+**/*.onnx
+**/local/
+*.apk
+*.jks
+*.keystore
+*.local.*
+.idea/
+__pycache__/

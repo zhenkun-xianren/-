@@ -1,0 +1,58 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.sr71.camerabench'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.sr71.camerabench'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '0.1.0'
+        ndk {
+            abiFilters 'arm64-v8a', 'armeabi-v7a'
+            if (project.hasProperty('includeEmulator')) abiFilters 'x86', 'x86_64'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    androidResources { noCompress += ['onnx'] }
+    packaging { jniLibs { useLegacyPackaging = true } }
+    sourceSets.main.assets.srcDir 'local/model'
+    sourceSets.main.assets.srcDir 'local/calibration'
+    testOptions.unitTests.includeAndroidResources = true
+}
+
+tasks.register('checkWeights') {
+    doLast {
+        def refs = file('local/calibration').list() ?: []
+        if (refs.any { it != 'recorded.json' }) throw new GradleException('Unexpected calibration assets')
+        def weights = file('local/model/yolov8n_416.onnx')
+        if(!weights.isFile() || weights.parentFile.list().size()!=1 ||
+           java.security.MessageDigest.getInstance('SHA-256').digest(weights.bytes).encodeHex().toString() !=
+            'b14a370640205852aed8e7d0762b4a7983497cb1316248b3b87102f41ab6a9bb')
+            throw new GradleException("Restore the matching local detector model first. See README.")
+    }
+}
+preBuild.dependsOn checkWeights
+
+dependencies {
+    implementation 'androidx.lifecycle:lifecycle-runtime:2.5.1'
+    implementation 'androidx.core:core:1.9.0'
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.0.0'
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.18.0'
+    implementation 'androidx.media3:media3-exoplayer:1.4.1'
+    implementation 'androidx.media3:media3-exoplayer-rtsp:1.4.1'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.12.2'
+}
+
+tasks.withType(Test).configureEach {
+    if (project.hasProperty('androidRuntime')) {
+        systemProperty 'robolectric.dependency.dir', project.property('androidRuntime')
+    }
+    systemProperty 'proofDir', rootProject.file('evidence').absolutePath
+    maxHeapSize = '1800m'
+}
