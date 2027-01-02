@@ -22,13 +22,22 @@ class SourceWire(pin: String, challenge: ByteArray) {
         init { require(people in -1..255 && age in 0..3000 && image.size<=MAX_IMAGE) }
         fun json() = "[" + people + "," + age + ",\"" + Base64.getEncoder().encodeToString(image) + "\"]"
     }
+    data class Drive(val direction:Int,val radar:Int,val front:Int,val rear:Int,
+                     val turn:Int,val subscribed:Int,val frontState:Int,val rearState:Int) {
+        val fields=listOf(direction,radar,front,rear,turn,subscribed,frontState,rearState)
+        init {
+            require(direction in 0..4 && radar in 0..3 && front in 0..3 && rear in 0..3)
+            require(turn in 0..2 && subscribed in 0..1 && frontState in 0..4 && rearState in 0..4)
+        }
+    }
     data class State(val peopleOn:Boolean, val ai:Int, val radarAlarm:Int, val cameraAlarm:Int,
-        val allowed:Boolean, val front:View, val rear:View) {
+        val allowed:Boolean, val front:View, val rear:View, val drive:Drive?=null) {
         init {
             require(ai in 0..3 && radarAlarm in 0..15 && cameraAlarm in 0..3)
             require(allowed || (front.image.isEmpty() && rear.image.isEmpty()))
         }
-        fun json() = "[$peopleOn,$ai,$radarAlarm,$cameraAlarm,$allowed,"+front.json()+","+rear.json()+"]"
+        fun json() = "[$peopleOn,$ai,$radarAlarm,$cameraAlarm,$allowed,"+front.json()+","+rear.json()+
+            (drive?.let { ","+it.fields.joinToString(",","[","]") } ?: "")+"]"
     }
 
     fun write(out:DataOutputStream, state:State) {
@@ -44,6 +53,7 @@ class SourceWire(pin: String, challenge: ByteArray) {
                 writeShort(v.people); writeShort(v.age)
                 writeInt(v.image.size); write(v.image)
             }
+            state.drive?.fields?.forEach { writeByte(it) }
         }
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE,key)
@@ -55,7 +65,7 @@ class SourceWire(pin: String, challenge: ByteArray) {
 
     fun read(input:DataInputStream):State {
         val size=input.readInt()
-        require(size in 45..(2*MAX_IMAGE+45))
+        require(size in 45..(2*MAX_IMAGE+53))
         val iv=ByteArray(12).also(input::readFully)
         val sealed=ByteArray(size).also(input::readFully)
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
@@ -71,9 +81,12 @@ class SourceWire(pin: String, challenge: ByteArray) {
         }
         val state=State(src.readBoolean(),src.readUnsignedByte(),src.readUnsignedByte(),
             src.readUnsignedByte(),src.readBoolean(),view(),view())
-        require(src.available()==0)
+        require(src.available()==0 || src.available()==8)
+        val extra=if(src.available()==8) Drive(src.readUnsignedByte(),src.readUnsignedByte(),
+            src.readUnsignedByte(),src.readUnsignedByte(),src.readUnsignedByte(),src.readUnsignedByte(),
+            src.readUnsignedByte(),src.readUnsignedByte()) else null
         sequence++
-        return state
+        return state.copy(drive=extra)
     }
 
     companion object {

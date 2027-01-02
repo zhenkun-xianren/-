@@ -30,6 +30,7 @@ class MainActivity : Activity() {
     @Volatile private var pairingCode = ""
     private val readerLock = Any()
     @Volatile private var previewWanted=false
+    @Volatile private var previewRequest=0
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -69,7 +70,10 @@ class MainActivity : Activity() {
         }
     }
     inner class Bridge {
-        @JavascriptInterface fun preview(show:Boolean) { previewWanted=show }
+        @JavascriptInterface fun preview(show:Boolean) {
+            previewWanted=show
+            previewRequest++
+        }
         @JavascriptInterface fun simulation(index: Int): String {
             if (index !in 0..3) return "[]"
             return assets.open("scene$index.sr71").use { replay(it) }
@@ -141,18 +145,25 @@ class MainActivity : Activity() {
     }
     private fun readFrames(input: DataInputStream, token: Int, reader:FrameReader=FrameReader(), direct:OutputStream?=null) {
         var subscribed=false
+        var request=previewRequest
+        var lastRequest=0L
         while (epoch == token) {
             val frame = reader.read(input, SystemClock.elapsedRealtime())
-            if (frame.sources!=null && direct!=null && previewWanted!=subscribed) {
+            val ack=frame.sources?.drive?.subscribed
+            val retry=ack!=null && (ack==1)!=previewWanted && SystemClock.elapsedRealtime()-lastRequest>=1000L
+            if (frame.sources!=null && direct!=null && (previewWanted!=subscribed || request!=previewRequest || retry)) {
+                request=previewRequest
                 subscribed=previewWanted
                 direct.write(if(subscribed) SourceWire.PREVIEW else SourceWire.PAUSE)
                 direct.flush()
+                lastRequest=SystemClock.elapsedRealtime()
             }
             val packet = frame.asJson()
             val received = SystemClock.elapsedRealtime()
             runOnUiThread {
-                if (token == epoch && SystemClock.elapsedRealtime() - received < 500)
-                    web.evaluateJavascript("acceptFrame(" + packet + ")",null)
+                val delay=SystemClock.elapsedRealtime()-received
+                if (token == epoch && delay < 500)
+                    web.evaluateJavascript("acceptFrame(" + packet + ","+delay+")",null)
             }
         }
     }
@@ -250,6 +261,8 @@ class MainActivity : Activity() {
                         }
                         reader.requestLabels(s.getOutputStream())
                         val direct=s.getOutputStream()
+                        // Prefix is ignored by 1.5.17. New boards return travel and preview state.
+                        direct.write(SourceWire.PAUSE)
                         direct.write(SourceWire.STATUS)
                         direct.flush()
                         readFrames(input, token, reader, direct)

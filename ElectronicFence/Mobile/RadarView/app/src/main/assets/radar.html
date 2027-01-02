@@ -71,6 +71,16 @@ dialog{margin:auto;background:#0d1a26;color:#eef7ff;border:1px solid #264056;bor
 #cameraView .age:empty{display:none}
 #camHelp{font-size:13px;line-height:1.6;padding:10px 12px;border-left:2px solid #1cb8d3;background:#0b1d2b;color:#b4d4e7}
 #cameraView footer{font-size:12px;color:#8aa7bf;line-height:1.6;margin:12px 0}
+#travel[hidden],#retryPic[hidden]{display:none!important}
+#travel{display:flex;align-items:center;gap:12px;padding:11px 13px;border:1px solid #204255;border-radius:14px;margin:0 0 12px;background:linear-gradient(110deg,#0c2131,#0b141e)}
+#travel small{display:block;font-size:11px;color:#97b1c3}
+#travel b{display:block;margin-top:2px;font-weight:650;font-size:17px;line-height:1.4;color:#e0eef7;white-space:nowrap}
+#travel b.hot{color:#ffc071}
+#signIcon{display:flex;flex:none;align-items:center;justify-content:center;border-radius:11px;background:#07333e;color:#45e1f2;width:38px;height:38px;font-size:26px;font-weight:500}
+#refs{margin-left:auto;text-align:right;font-size:12px;line-height:1.7;color:#b8ccdb}
+#refs #travelHint{font-size:11px;color:#8faabd}
+#retryPic{float:right;margin:1px 0 2px 9px;color:#73e7f9;font-size:12px;padding:5px 9px;border:1px solid #175063;background:#092b39}
+@media(max-width:370px){#travel{gap:7px;padding:9px}#travel b{font-size:15px}#refs{font-size:11px}#signIcon{width:28px;height:34px;font-size:20px}}
 @media(max-width:365px){#sensorTop{padding:9px;gap:6px}#sensorTop h2{font-size:13px}#sensorTop button{padding:7px;font-size:12px}#sourcePair>div{padding:0 9px}#sourcePair strong{font-size:15px}#sourcePair label{font-size:11px}}
 </style>
 <header><span><svg viewBox="0 0 32 32" fill="none" stroke="#00e5ff" stroke-width="2"><path d="M16 2a14 14 0 1 0 14 14M16 8a8 8 0 1 0 8 8M16 16L27 5"/><circle cx="26" cy="6" r="3" fill="#ffab42" stroke="none"/></svg>围栏雷达</span><button id="connect" aria-label="连接设置" onclick="setup()"></button></header>
@@ -80,6 +90,11 @@ dialog{margin:auto;background:#0d1a26;color:#eef7ff;border:1px solid #264056;bor
   <button id="srcLocal" onclick="demo(0)" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>本机模拟</button>
 </section>
 <div id="modes" hidden></div>
+<section id="travel" hidden aria-label="车辆行驶方向">
+<div id="signIcon" aria-hidden="true">–</div>
+<div><small>行驶方向 · 估计</small><b id="signText">方向待定</b></div>
+<div id="refs"><div id="signEvidence"></div><div id="travelHint"></div></div>
+</section>
 <section id="sensorBar">
 <div id="sensorTop"><h2>人员来源</h2><span id="sourceAlarm"></span><button id="camToggle" onclick="openCameras(!cameraOpen)"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></svg><span id="camLabel">摄像头调试</span></button></div>
 <div id="sourcePair">
@@ -87,6 +102,7 @@ dialog{margin:auto;background:#0d1a26;color:#eef7ff;border:1px solid #264056;bor
 <div><label>双路摄像头<em id="camFlag"></em></label><strong id="camPerson"></strong><small id="camNote"></small></div>
 </div></section>
 <section id="cameraView" hidden>
+<button id="retryPic" hidden onclick="retryPreview()">重试画面</button>
 <div id="camHelp"></div>
 <div class="panel"><div class="row"><b>前摄像头</b><span class="status" id="cs0"></span></div>
 <div class="screen"><img hidden id="ci0" alt="前摄像头识别画面"><div class="empty" id="ce0"></div><span class="age" id="ct0"></span></div></div>
@@ -176,7 +192,22 @@ let source='live',remoteFrame=null,remoteAt=0,linkBase=1;
 const albums={live:events,remote:[],local:[]};
 const alertSeen=new Map();
 let lastBuzz=0;
-let cameraOpen=false, photoTime=[0,0];
+let cameraOpen=false, photoTime=[0,0],badPhoto=[false,false],waitingSince=[0,0];
+function travelStatus(s,live){
+ const d=s&&s[7],sign=d?d[0]:0;
+ $('travel').hidden=!live;
+ put('signIcon',['–','↑','↓','Ⅱ','?'][sign]);
+ put('signText',['方向待定','前进','倒车','静止','判断不一致'][sign],sign===4);
+ const mark=n=>['—','↑','↓','停'][n];
+ put('signEvidence',d?'前摄 '+mark(d[2])+'　后摄 '+mark(d[3])+'　雷达 '+mark(d[1]):s?'需升级安卓板至 1.5.18':'等待安卓板直连');
+ put('travelHint',!d?'仅供调试':sign===4?'各路结果冲突，请核实':!sign?'等待连续画面或雷达数据':(d[4]===1?'左转 · ':d[4]===2?'右转 · ':'')+'仅供调试');
+}
+function retryPreview(){
+ if(!cameraOpen)return;
+ for(let i=0;i<2;i++){dropPhoto(i);badPhoto[i]=false;waitingSince[i]=Date.now()}
+ if(window.Monitor&&typeof Monitor.preview==='function')Monitor.preview(true);
+ updateSources()
+}
 function put(id,t,hot=false){const n=$(id);if(n.textContent!==t)n.textContent=t;n.classList.toggle('hot',!!hot)}
 function dropPhoto(i){
  const im=$('ci'+i);
@@ -196,6 +227,9 @@ function updateSources(){
  $('radarArea').hidden=cameraOpen;
  put('camLabel',cameraOpen?'返回雷达':'摄像头调试');
  const s=live && frame && !frame.demo ? frame.sources : null;
+ travelStatus(s,live);
+ const drive=s&&s[7];
+ $('retryPic').hidden=!(cameraOpen&&s&&s[4]);
  const now=Date.now(), online=live&&frame&&!frame.demo&&frame.ids.length;
  const rp=live&&frame&&!frame.demo?frame.pts.filter(x=>x[5]===1):[];
  const masks=(mask,arr=dirs)=>arr.filter((_,i)=>mask&(1<<i)).join('、');
@@ -212,25 +246,28 @@ function updateSources(){
  put('camPerson',!s?'等待直连':!ai?'AI 已关闭':positive.length?names+'方见人':active.length?'未检出人':'等待新画面',positive.length);
  put('camNote',!s?'需 1.5.17 及以上':ai?[0,1].map(i=>dirs[i]+' '+(!(ai&(1<<i))?'关':s[5+i][0]<0?'无帧':s[5+i][0]+'人')).join(' · '):'请在板端开启视频 AI');
  put('camFlag',ca?masks(ca)+'方报警':s&&!s[0]?'人检关':'',ca);
- put('camHelp',!s?(remoteFrame?'当前连接没有摄像头数据。请用 8 位连接码直连 1.5.17 及以上版本的安卓板。':'在安卓板打开「手机雷达调试」，点手机右上角输入板端 IP 和 8 位连接码。'):!s[4]?'可查看人员来源。要看画面，请在板端勾选「允许手机查看前后画面」。':!ai?'请在安卓板设置中开启前视频或后视频 AI。':'板端 AI 快照 · 约每秒更新一次。人员报警可能在最后一次检出后保持 3 秒。');
+ put('camHelp',!s?(remoteFrame?'此连接没有视频，请用 8 位连接码直连安卓板。':'打开板端「手机雷达调试」，在手机右上角输入板端 IP 和 8 位连接码。'):!s[4]?'请在安卓板勾选「允许手机查看前后画面」，仅本次调试有效。':!drive&&!ai?'旧版需开启视频 AI，建议更新安卓板至 1.5.18。':drive&&!drive[5]?'已请求画面，等待板端确认。':'前后画面约每秒更新一次，超过 3 秒自动清除。');
  for(let i=0;i<2;i++){
    const v=s&&s[5+i],on=!!(ai&(1<<i)),alarm=!!(ca&(1<<i));
    const count=on?v[0]:-1;
-   let label=!s?'未接入':!on?'AI 已关闭':count<0?'无新帧':count?'识别 '+count+' 人':'未检出人';
+   const health=drive?drive[6+i]:-1;
+   let label=!s?'未接入':!on?'AI 已关闭':count<0?(health===4?'识别暂不可用':'无新帧'):count?'识别 '+count+' 人':'未检出人';
    if(alarm)label+=count>0?' · 报警中':' · 报警保持';
    put('cs'+i,label,alarm||count>0);
-   const permitted=cameraOpen&&s&&s[4]&&on&&count>=0;
+   const permitted=cameraOpen&&s&&s[4]&&(drive?drive[5]===1:on&&count>=0);
+   if(!permitted){waitingSince[i]=0;badPhoto[i]=false}
+   else if(!waitingSince[i])waitingSince[i]=now;
    const im=$('ci'+i);
    if(permitted&&v[2]){
-      photoTime[i]=now-v[1];
-      im.onerror=()=>{dropPhoto(i);put('ce'+i,'画面解码失败，等待下一帧')};
+      photoTime[i]=now-v[1];badPhoto[i]=false;waitingSince[i]=now;
+      im.onerror=()=>{if(!photoTime[i])return;badPhoto[i]=true;dropPhoto(i);put('ce'+i,'画面解码失败，等待下一帧')};
       im.src='data:image/jpeg;base64,'+v[2];
       im.hidden=false;$('ce'+i).hidden=true
    }
    if(v)v[2]='';
-   if(!permitted||!photoTime[i]||now-photoTime[i]>=3000){
+   if(!permitted||!photoTime[i]||now-photoTime[i]>=3000||health===3){
       dropPhoto(i);
-      put('ce'+i,!s?'等待安卓板连接':!s[4]?'板端未共享画面':!on?'视频 AI 已关闭':count<0?'暂无新帧，请检查视频源':'等待下一帧')
+      put('ce'+i,!s?'等待安卓板直连':!s[4]?'板端未共享画面':drive&&!drive[5]?'正在订阅画面':health===0?'未收到视频帧，请检查板端画面':health===3?'视频已停更，请检查板端画面':health===2?'板端压缩失败，等待新画面':badPhoto[i]?'画面解码失败，等待下一帧':!drive&&!on?'旧版需开启视频 AI':!drive&&count<0?'暂无新帧，请检查视频源':now-waitingSince[i]>3500?'未收到图片，请重试画面':'等待下一帧')
    }else put('ct'+i,Math.max(0,(now-photoTime[i])/1000).toFixed(1)+' 秒前')
  }
 }
@@ -282,7 +319,8 @@ function demo(n=0){
 function matchesView(f){
  return f && ((source==='live'&&f.demo===false)||(source==='remote'&&f.demo===true))
 }
-function acceptFrame(f){
+function acceptFrame(f,delay=0){
+ if(delay>0&&f.sources)for(const v of [f.sources[5],f.sources[6]])v[1]+=delay;
  if(!f||typeof f.demo!=='boolean'||!Array.isArray(f.ids)||!Array.isArray(f.pts)){lost('数据格式不正确');return}
  const changed=!remoteFrame||remoteFrame.demo!==f.demo||!!remoteFrame.ids.length!==!!f.ids.length;
  remoteFrame=f;remoteAt=Date.now();

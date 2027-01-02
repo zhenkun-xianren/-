@@ -18,6 +18,19 @@ class CameraReadTest {
     private fun DataOutputStream.labelled() {
         writeByte(2);writeByte(255);write(ByteArray(8))
     }
+    @Test fun driveWithoutAi(){
+        val src=stream {
+            val v=SourceWire.View(-1,35,byteArrayOf(1,2,3))
+            val d=SourceWire.Drive(1,1,1,1,2,1,4,4)
+            SourceWire(pin,nonce).write(this, SourceWire.State(false,0,0,0,true,v,v,d))
+            labelled()
+        }
+        val frame=start(src).read(src,100)
+        assertEquals(1,frame.sources!!.drive!!.direction)
+        assertTrue(frame.asJson().contains("[-1,35,\"AQID\"]"))
+        assertTrue(frame.asJson().contains("[1,1,1,1,2,1,4,4]"))
+        assertTrue(runCatching{SourceWire.Drive(5,0,0,0,0,0,0,0)}.isFailure)
+    }
     @Test fun pairedSnapshotsWithNoRadarAndOldLabelFrame() {
         val src=stream {
             val protocol=SourceWire(pin,nonce)
