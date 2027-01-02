@@ -1,8 +1,10 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const {clips,fps}=dataset;
+const {clips,fps,context}=dataset;
 const M=RangeModel;
-let index=0,frame=0,mode=clips[0].zone?'fixed':'nearest',profile=dataset.profile||null;
+const C=RangeCalibration;
+const original=C.initial(context,calibrationFile);
+let index=0,frame=0,mode=clips[0].zone?'fixed':'nearest',profile=original.profile;
 let all=[],timer=0,picking=-1,draft;
 const clip=()=>clips[index];
 const stop=()=>{clearInterval(timer);timer=0;$('play').textContent='▶ 播放'};
@@ -29,7 +31,7 @@ function render(){
    $('score').textContent=b?b[4].toFixed(3):'—';
    $('raw').textContent=dist(p.v);
    let svg='';
-   if($('guides').checked&&profile){
+   if($('guides').checked&&profile&&!clip().poseUncertain){
      for(const d of [2,3,4,5,6]){
        const y=profile.b+profile.a/d;
        if(y<20||y>=430)continue;
@@ -90,7 +92,11 @@ function update(){
  $('fixed').disabled=!c.zone;
  for(const m of ['nearest','fixed'])$(m).setAttribute('aria-pressed',String(m===mode));
  $('seek').max=all.length-1;
- $('profile').textContent=profile?(profile.name+' · 仅限当前角度。镜头移动后请重新标定。'):'未标定 · 请先设置三个已知距离的落脚点。';
+ $('profile').textContent=c.poseUncertain?'姿态未确认 · 保留人员检测，暂停本段测距。':
+   profile?(profile.name+' · '+context.cameraId+' / '+context.poseId+' · 镜头移动后请重新标定。'):
+   (original.error||'未标定 · 请先设置三个已知距离的落脚点。');
+ if(c.poseUncertain)cancelPoint();
+ for(let i=0;i<3;i++)$('point'+i).disabled=!!c.poseUncertain;
  $('note').textContent=c.note||'新录像未指定固定站位。';
  $('size').textContent='768 × 432 · '+fps+' 帧/秒';
  chart();goto(frame);
@@ -112,10 +118,13 @@ function download(name,content,type){
  const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
 $('export').onclick=()=>{
- const c=clip(),lines=['片段序号,片内秒,模式,检测人数,检测分数,框底行,原始纵向估算(米),当前显示,无读数原因,三帧中位数开关,标定系数A,标定系数B'];
+ const c=clip(),active=c.poseUncertain?null:profile;
+ const lines=['片段序号,片内秒,模式,检测人数,检测分数,框底行,原始纵向估算(米),当前显示,无读数原因,三帧中位数开关,标定系数A,标定系数B,摄像头,安装版本,姿态未确认'];
+ let source;
+ try{source=C.identity(context)}catch{source=null}
  all.forEach((p,j)=>{
   const [t,boxes]=c.frames[j],b=boxes[p.id];
-  lines.push([index+1,t,mode,boxes.length,b?b[4]:'',b?b[3]:'',p.v==null?'':p.v.toFixed(4),dist(p.value),p.why,$('smooth').checked?'开':'关',profile?.a??'',profile?.b??''].join(','));
+  lines.push([index+1,t,mode,boxes.length,b?b[4]:'',b?b[3]:'',p.v==null?'':p.v.toFixed(4),dist(p.value),p.why,$('smooth').checked?'开':'关',active?.a??'',active?.b??'',source?.cameraId??'',source?.poseId??'',c.poseUncertain?'是':'否'].join(','));
  });
  download('range-'+(index+1)+'-'+mode+'.csv','\ufeff'+lines.join('\r\n'),'text/csv;charset=utf-8');
 };
@@ -128,7 +137,8 @@ function message(msg,isError=false){
 }
 function validate(){
  try{
-  draft=M.fit([0,1,2].map(i=>({y:$('y'+i).value,d:$('d'+i).value})));
+  C.identity(context);
+  draft=C.fit([0,1,2].map(i=>({y:$('y'+i).value,d:$('d'+i).value})));
   message('标定点最大回算差 '+(draft.residual*100).toFixed(1)+' 厘米。请另用其他距离验证。',draft.residual>.5);
  }catch(e){draft=null;message(e.message,true)}
  $('apply').disabled=$('save').disabled=!draft||draft.residual>.5;
@@ -151,8 +161,7 @@ for(let i=0;i<3;i++){
  $('y'+i).oninput=$('d'+i).oninput=validate;
 }
 function initial(){
- const x=dataset.profile;
- setPoints([0,1,2].map(i=>({y:x?.rows?.[i]??'',d:x?.meters?.[i]??i+3})));
+ setPoints(original.profile?.points??[0,1,2].map(i=>({y:'',d:i+3})));
 }
 $('screen').onclick=e=>{
  if(picking<0)return;
@@ -169,7 +178,7 @@ $('apply').onclick=()=>{
 };
 $('save').onclick=()=>{
  validate();if($('save').disabled)return;
- download('rear-calibration.json',JSON.stringify({format:'rear-range-v1',width:768,height:432,points:draft.points},null,2),'application/json');
+ download('calibration-'+context.cameraId+'-'+context.poseId+'.json',JSON.stringify(C.encode(context,draft.points),null,2),'application/json');
 };
 $('import').onclick=()=>$('pick').click();
 $('pick').onchange=async()=>{
@@ -177,11 +186,10 @@ $('pick').onchange=async()=>{
  try{
   if(file.size>16000)throw Error('标定文件太大');
   const parsed=JSON.parse(await file.text());
-  if(parsed.format!=='rear-range-v1'||parsed.width!==768||parsed.height!==432||!Array.isArray(parsed.points)||parsed.points.length!==3)throw Error('请选择本工具导出的 768 × 432 标定文件');
-  const fit=M.fit(parsed.points);setPoints(fit.points);
+  const fit=C.decode(context,parsed);setPoints(fit.points);
   if(!$('apply').disabled)message('已读入标定点，请核对机位后选择应用。');
  }catch(e){message('载入失败。'+e.message,true)}
  $('pick').value='';
 };
-$('reset').onclick=()=>{profile=dataset.profile||null;initial();update();message('已恢复该录像的初始状态。')};
+$('reset').onclick=()=>{profile=original.profile;initial();update();message('已恢复该录像的初始状态。')};
 initial();update();

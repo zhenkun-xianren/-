@@ -4,6 +4,12 @@ __pycache__/
 *.mp4
 *.jpg
 samples.json
+field.json
+calibration*.json
+profiles/
+history/
+Imports/
+*.csv
 replay-test.json
 Replay.html
 frames/

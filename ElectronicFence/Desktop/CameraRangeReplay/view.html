@@ -52,7 +52,8 @@
 </section>
 <footer>以人员框底边估计纵向距离。多人时按纵向选取，未测算横向距离。指定站位按画面区域筛选，无法识别个人身份。脚部遮挡、地面起伏和摄像头转动均可能造成偏差。录像回放不验证现场安全性能。</footer>
 </main>
-<script>const dataset=%%SAMPLES%%;</script>
+<script>const [dataset,calibrationFile]=%%SAMPLES%%;</script>
+<script>%%CALIBRATION%%</script>
 <script>%%ENGINE%%</script>
 <script>%%UI%%</script>
 </body></html>

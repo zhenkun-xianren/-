@@ -4,12 +4,9 @@ import hashlib
 import json
 import math
 import os
-import sys
+import re
+import uuid
 from pathlib import Path
-
-import cv2
-import numpy as np
-import onnxruntime as ort
 
 HERE = Path(__file__).resolve().parent
 W, H = 768, 432
@@ -20,6 +17,8 @@ class Detector:
     """YOLOv8n-416, RGB, top-left letterbox, raw COCO output without NMS."""
 
     def __init__(self, file):
+        import onnxruntime as ort
+
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = min(os.cpu_count() or 1, 4)
         opts.inter_op_num_threads = 1
@@ -28,6 +27,9 @@ class Detector:
         self.key = self.model.get_inputs()[0].name
 
     def __call__(self, image):
+        import cv2
+        import numpy as np
+
         small = cv2.resize(image, (640, 360))
         square = np.full((416, 416, 3), 114, np.uint8)
         square[:234] = cv2.resize(small, (416, 234))[:, :, ::-1]
@@ -55,7 +57,25 @@ class Detector:
         return people
 
 
-def read_clip(item, base, out, detector, fps):
+def capture_identity(cfg):
+    if cfg.get("profile") is not None:
+        raise ValueError("Legacy profile has no pose binding. Keep it with its original recordings.")
+    context = cfg.get("context", {"cameraId": "local", "poseId": uuid.uuid4().hex})
+    if not isinstance(context, dict) or set(context) != {"cameraId", "poseId"} or not all(
+            isinstance(v, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", v)
+            for v in context.values()):
+        raise ValueError("Specify cameraId and poseId together using simple identifiers")
+    for item in cfg["clips"]:
+        if any(k in item for k in ("context", "cameraId", "poseId", "profile")):
+            raise ValueError("Use one camera and mounting revision per manifest, at the top level only")
+        if not isinstance(item.get("poseUncertain", False), bool):
+            raise ValueError("poseUncertain must be a boolean")
+    return {**context, "width": W, "height": H}
+
+
+def read_clip(item, base, out, detector, fps, context):
+    import cv2
+
     src = (base / item["path"]).resolve()
     start = float(item.get("start", 0))
     seconds = float(item.get("seconds", 30))
@@ -63,6 +83,8 @@ def read_clip(item, base, out, detector, fps):
         raise ValueError("Invalid time window")
     clip = {"title": item.get("title", src.stem), "note": item.get("note", ""),
             "zone": item.get("zone"), "ref": item.get("ref"), "frames": []}
+    if item.get("poseUncertain"):
+        clip["poseUncertain"] = True
     cap = cv2.VideoCapture(str(src))
     if not cap.isOpened():
         raise ValueError("Video cannot be opened: " + src.name)
@@ -79,6 +101,10 @@ def read_clip(item, base, out, detector, fps):
             h, w = image.shape[:2]
             if abs(w / h - W / H) > .015:
                 raise ValueError("Only landscape 16:9 camera video is supported")
+            if "sourceWidth" not in context:
+                context.update(sourceWidth=w, sourceHeight=h)
+            elif (context["sourceWidth"], context["sourceHeight"]) != (w, h):
+                raise ValueError("Different source dimensions require separate capture batches")
             if (w, h) != (W, H):
                 image = cv2.resize(image, (W, H))
             boxes = detector(image)
@@ -97,10 +123,25 @@ def read_clip(item, base, out, detector, fps):
 
 
 def render(out):
-    raw = (out / "samples.json").read_text(encoding="utf-8")
+    samples = json.loads((out / "samples.json").read_text(encoding="utf-8-sig"))
+    samples.pop("profile", None)  # never reactivate legacy, unscoped coefficients
+    calibration = out / "calibration.json"
+    packet = None
+    if calibration.exists():
+        try:
+            if calibration.stat().st_size > 16000:
+                raise ValueError("File too large")
+            packet = json.loads(calibration.read_text(encoding="utf-8-sig"))
+            json.dumps(packet, allow_nan=False)
+            if packet is None:
+                raise ValueError("Empty calibration")
+        except ValueError:
+            packet = {}  # render the detections, report invalid calibration in the viewer
+    raw = json.dumps([samples, packet], ensure_ascii=False, separators=(",", ":"),
+                     sort_keys=True, allow_nan=False)
     html = (HERE / "view.html").read_text(encoding="utf-8")
     for token, filename in [("%%CSS%%", "view.css"), ("%%ENGINE%%", "engine.js"),
-                            ("%%UI%%", "view.js")]:
+                            ("%%CALIBRATION%%", "calibration.js"), ("%%UI%%", "view.js")]:
         html = html.replace(token, (HERE / filename).read_text(encoding="utf-8"))
     html = html.replace("%%SAMPLES%%", raw.replace("<", r"\u003c"))
     (out / "Replay.html").write_text(html, encoding="utf-8")
@@ -113,12 +154,17 @@ def main():
     src.add_argument("--video", type=Path)
     src.add_argument("--render-only", action="store_true")
     ap.add_argument("--model", type=Path)
+    ap.add_argument("--camera-id")
+    ap.add_argument("--pose-id")
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--fps", default=5, type=int, choices=range(1, 11))
     ap.add_argument("--start", type=float, default=0)
     ap.add_argument("--seconds", type=float, default=30)
     ap.add_argument("--samples-only", action="store_true")
     args = ap.parse_args()
+    if (args.camera_id is not None or args.pose_id is not None) and not (
+            args.video and args.camera_id and args.pose_id):
+        ap.error("Use both --camera-id and --pose-id with --video only")
     out = args.out.resolve()
     if args.render_only:
         render(out)
@@ -131,15 +177,22 @@ def main():
     else:
         cfg = {"clips": [{"path": str(args.video.resolve()), "start": args.start,
                           "seconds": args.seconds}]}
+        if args.camera_id:
+            cfg["context"] = {"cameraId": args.camera_id, "poseId": args.pose_id}
         base = Path.cwd()
+    context = capture_identity(cfg)
+    if (out / "samples.json").exists() or (out / "frames").exists():
+        ap.error("Use a fresh capture directory, or --render-only for existing samples")
+    import cv2
+
     cv2.setNumThreads(1)
     detector = Detector(args.model)
-    data = {"fps": args.fps, "profile": cfg.get("profile"), "clips": [],
+    data = {"fps": args.fps, "context": context, "clips": [],
             "threshold": THRESHOLD, "model": hashlib.sha256(args.model.read_bytes()).hexdigest()}
     for i, item in enumerate(cfg["clips"]):
         folder = out / "frames" / str(i)
         folder.mkdir(exist_ok=True, parents=True)
-        data["clips"].append(read_clip(item, base, folder, detector, args.fps))
+        data["clips"].append(read_clip(item, base, folder, detector, args.fps, context))
     if not data["clips"]:
         ap.error("No input clips")
     (out / "samples.json").write_text(json.dumps(data, ensure_ascii=False,
