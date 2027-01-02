@@ -15,7 +15,8 @@ fun FrameReader.Frame.asJson(): String {
         "[${it.sensor},${it.id},${it.x},${it.y},${it.speed},${it.kind}$extra]"
     }
     val sync = if (boardHold == null) "" else ""","boardHold":$boardHold"""
-    return """{"demo":$demo,"ids":$online,"pts":[$rows]$sync}"""
+    val debug = sources?.let { ""","sources":${it.json()}""" } ?: ""
+    return """{"demo":$demo,"ids":$online,"pts":[$rows]$sync$debug}"""
 }
 
 // Desktop-generated samples exercise the same parser and per-sensor tracker as live data.

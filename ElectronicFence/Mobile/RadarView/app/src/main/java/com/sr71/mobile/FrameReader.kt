@@ -3,6 +3,7 @@ package com.sr71.mobile
 import com.sr71.radar.Sr71Analysis
 import com.sr71.radar.Sr71Protocol
 import java.io.*
+import com.sr71.diagnostics.SourceWire
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
@@ -10,7 +11,9 @@ class FrameReader {
     data class Point(val sensor: Int, val id: Int, val x: Double, val y: Double, val speed: Double, val kind: Int,
                      val held: Boolean = false, val positionMotion: Boolean = false,
                      val returned: Boolean = false)
-    data class Frame(val demo: Boolean, val online: List<Int>, val points: List<Point>, val boardHold: Int? = null)
+    data class Frame(val demo: Boolean, val online: List<Int>, val points: List<Point>, val boardHold: Int? = null,
+                     val sources: SourceWire.State? = null)
+    private var wire: SourceWire? = null
     private var lastMode = -1
     private val trackers = Array(8) { Sr71Analysis.TargetTracker() }
     private val seen = LongArray(8)
@@ -18,13 +21,16 @@ class FrameReader {
     private val last = Array(8) { emptyList<Point>() }
 
     fun login(input: DataInputStream, output: OutputStream, code: String): Boolean {
+        wire=null
         val nonce = ByteArray(16)
         input.readFully(nonce)
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(code.toByteArray(), "HmacSHA256"))
         output.write(mac.doFinal(nonce))
         output.flush()
-        return input.readUnsignedByte() == 0x71
+        if (input.readUnsignedByte() != 0x71) return false
+        wire=SourceWire(code,nonce)
+        return true
     }
 
     // Sent once after a successful direct login. Legacy servers keep streaming mode 0/1.
@@ -35,7 +41,13 @@ class FrameReader {
     }
 
     fun read(input: DataInputStream, now: Long): Frame {
-        val mode = input.readUnsignedByte()
+        var mode = input.readUnsignedByte()
+        val sources = if(mode==SourceWire.PREFIX) {
+            val extension=requireNotNull(wire).read(input)
+            mode=input.readUnsignedByte()
+            require(mode==2)
+            extension
+        } else null
         require(mode in 0..2)
         val hold = if (mode == 2) input.readUnsignedByte().also { require(it in listOf(0,1,2,3,5,255)) } else null
         // A relay can change source while the TCP session remains open.
@@ -102,6 +114,6 @@ class FrameReader {
                 points += last[s]
             }
         }
-        return Frame(mode == 1, online, points, hold)
+        return Frame(mode == 1, online, points, hold, sources)
     }
 }

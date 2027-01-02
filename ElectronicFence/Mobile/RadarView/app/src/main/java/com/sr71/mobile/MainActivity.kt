@@ -13,6 +13,7 @@ import android.widget.Toast
 import java.io.*
 import java.net.*
 import kotlin.concurrent.thread
+import com.sr71.diagnostics.SourceWire
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
@@ -28,6 +29,7 @@ class MainActivity : Activity() {
     @Volatile private var candidate = ""
     @Volatile private var pairingCode = ""
     private val readerLock = Any()
+    @Volatile private var previewWanted=false
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -67,6 +69,7 @@ class MainActivity : Activity() {
         }
     }
     inner class Bridge {
+        @JavascriptInterface fun preview(show:Boolean) { previewWanted=show }
         @JavascriptInterface fun simulation(index: Int): String {
             if (index !in 0..3) return "[]"
             return assets.open("scene$index.sr71").use { replay(it) }
@@ -136,10 +139,15 @@ class MainActivity : Activity() {
             }
         }
     }
-    private fun readFrames(input: DataInputStream, token: Int) {
-        val reader = FrameReader()
+    private fun readFrames(input: DataInputStream, token: Int, reader:FrameReader=FrameReader(), direct:OutputStream?=null) {
+        var subscribed=false
         while (epoch == token) {
             val frame = reader.read(input, SystemClock.elapsedRealtime())
+            if (frame.sources!=null && direct!=null && previewWanted!=subscribed) {
+                subscribed=previewWanted
+                direct.write(if(subscribed) SourceWire.PREVIEW else SourceWire.PAUSE)
+                direct.flush()
+            }
             val packet = frame.asJson()
             val received = SystemClock.elapsedRealtime()
             runOnUiThread {
@@ -241,7 +249,10 @@ class MainActivity : Activity() {
                             return@thread
                         }
                         reader.requestLabels(s.getOutputStream())
-                        readFrames(input, token)
+                        val direct=s.getOutputStream()
+                        direct.write(SourceWire.STATUS)
+                        direct.flush()
+                        readFrames(input, token, reader, direct)
                     }
                 } catch (_: Exception) {
                     show("lost('连接中断 · 正在重试')")
