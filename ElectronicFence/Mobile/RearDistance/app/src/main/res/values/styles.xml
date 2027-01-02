@@ -1,0 +1,11 @@
+<resources>
+    <string name="status_badge">●\u0020\u0020%1$s</string>
+    <style name="DistanceTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#64EDCD</item>
+        <item name="android:windowBackground">#081319</item>
+        <item name="android:statusBarColor">#081319</item>
+        <item name="android:navigationBarColor">#081319</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

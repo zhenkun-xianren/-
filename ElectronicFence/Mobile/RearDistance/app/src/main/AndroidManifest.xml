@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <application android:theme="@style/DistanceTheme" android:label="后摄距离"
+        android:icon="@drawable/mark" android:allowBackup="false"
+        android:fullBackupContent="false" android:dataExtractionRules="@xml/extraction" android:supportsRtl="true">
+        <activity android:name=".DistanceActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

@@ -1,0 +1,29 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.sr71.distance'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.sr71.distance'
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName '1.0.0'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    testOptions.unitTests.includeAndroidResources = true
+}
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'com.google.guava:guava:33.0.0-android'
+    testImplementation 'org.robolectric:robolectric:4.12.2'
+}
+tasks.withType(Test).configureEach {
+    if (project.hasProperty('androidRuntime')) {
+        systemProperty 'robolectric.dependency.dir', project.property('androidRuntime')
+    }
+    systemProperty 'proofDir', rootProject.file('evidence').absolutePath
+    maxHeapSize = '1600m'
+}
